@@ -32,14 +32,10 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - run: npm install -g "$CLAUDE_CODE"
-      - env:
-          GIT_COMMITTER_NAME: github-actions[bot]
-          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
-        run: |
+      - run: |
           tag="aquarium--v$(jq -er .version .claude-plugin/plugin.json)"
           if [ -n "$(git ls-remote --tags origin "$tag")" ]; then
             echo "$tag is already released"
           else
-            claude plugin tag --push
+            git push origin "HEAD:refs/tags/$tag"
           fi

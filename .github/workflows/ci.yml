@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: npx -y prettier@3.10.3 --check .
+      - run: npm install -g @anthropic-ai/claude-code@2.1.352
+      - run: claude plugin validate .
+      - run: claude plugin test .
+
+  # Tags main when plugin.json has a version that has no tag yet.
+  release:
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          tag="aquarium--v$(jq -er .version .claude-plugin/plugin.json)"
+          if [ -n "$(git ls-remote --tags origin "$tag")" ]; then
+            echo "$tag is already released"
+          else
+            git push origin "HEAD:refs/tags/$tag"
+          fi

@@ -50,19 +50,19 @@ async function change($: EngineInterface, id: string | undefined, fn: (fish: Fis
 
 /**
  * Adds every running subagent that has no fish yet, and ends those that died unheard.
- * `awake` has just begun a turn, whatever the list still says of it.
+ * With `awake`, adds only that one: it has just begun a turn, whatever the list still
+ * says of it. The list may be behind on the others too, and their own events tell.
  */
 async function catchUp($: EngineInterface, awake?: string) {
-  const agents = await $.agent.list()
+  const agents = (await $.agent.list()).filter(agent => !awake || agent.id === awake)
   await changeTank($, (list, now) => {
     for (const { id, teammateId, description, type, parentId, startTime, status, taskStatus } of agents) {
-      const isAwake = id === awake
-      const how = !isAwake && ({ completed: 'finished', failed: 'crashed', killed: 'stopped' } as Record<string, End>)[taskStatus]
+      const how = !awake && ({ completed: 'finished', failed: 'crashed', killed: 'stopped' } as Record<string, End>)[taskStatus]
       if (how) list = list.map(fish => (fish.id === id ? finish(fish, how, '', now) : fish))
       // A teammate between turns is `idle`, and one in a terminal of its own goes by its
       // address and is never heard: neither gets a fish unless it wakes here.
-      else if (!list.some(fish => fish.id === id) && (isAwake || (status !== 'idle' && id !== teammateId))) {
-        list = start(list, { id, name: description || type, isChild: !!parentId, startedAt: isAwake ? now : startTime }, now)
+      else if (!list.some(fish => fish.id === id) && (awake || (status !== 'idle' && id !== teammateId))) {
+        list = start(list, { id, name: description || type, isChild: !!parentId, startedAt: awake ? now : startTime }, now)
       }
     }
     return list

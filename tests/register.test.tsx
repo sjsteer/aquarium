@@ -245,6 +245,19 @@ test('one that ends while its fish is still being added is not left working', as
   expect(await rows($)).toEqual(['Crashed: Build login form. '])
 })
 
+test('one that starts does not end another that the list wrongly calls completed', async ($, on) => {
+  const agents: Agent[] = []
+  engine(on, agents)
+  await begin($)
+  await spawn($)
+  // The list is behind on the first one, which works, when a second one is heard.
+  agents.push({ ...AGENT, taskStatus: 'completed', startTime: 1 })
+  agents.push({ ...AGENT, id: 'b', description: 'Update docs', taskStatus: 'running', startTime: 1 })
+  await $.turn.start({ agentId: 'b', turnId: 'u', text: 'Do it' })
+  await $.classic.PermissionRequest({ ...base, tool_input: push } as never)
+  expect(await rows($)).toEqual(['Waiting on you: Build login form. wants to run `git push`', 'Working: Update docs. '])
+})
+
 test('a teammate in a terminal of its own gets no fish', async ($, on) => {
   engine(on, [{ ...AGENT, id: 'scout@team', teammateId: 'scout@team', status: 'running', taskStatus: 'running', startTime: 1 }])
   await begin($)

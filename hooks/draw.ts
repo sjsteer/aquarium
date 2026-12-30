@@ -292,7 +292,9 @@ export function bubbleLayer(fish: Fish, bubble: Bubble, size: Size) {
     size,
     `.rise{animation:rise ${BUBBLE.ms}ms linear forwards}` +
       `@keyframes rise{0%{opacity:0;transform:${up(0)} scale(.4)}6%{opacity:1;transform:${up(0.06)} scale(1)}95%{opacity:1;transform:${up(0.95)} scale(1)}to{opacity:0;transform:${up(1)} scale(1.2)}}` +
-      '.sway{animation:sway 1.8s ease-in-out infinite alternate}@keyframes sway{from{transform:translateX(-3px)}to{transform:translateX(3px)}}',
+      '.sway{animation:sway 1.8s ease-in-out infinite alternate}@keyframes sway{from{transform:translateX(-3px)}to{transform:translateX(3px)}}' +
+      // Placed by where a moving fish would be; the row shows the same text.
+      '@media (prefers-reduced-motion:reduce){.rise{display:none}}',
     `<g transform="translate(${n(x)} ${n(y)})"><g class="rise"><g class="sway">` +
       `<rect x="${-width / 2}" y="-11" width="${width}" height="22" rx="11" fill="#0d3a63" fill-opacity=".78" stroke="#bfe9ff" stroke-opacity=".75"/>` +
       `<path d="M${-width / 2 + 10}-8h${Math.min(26, width / 3)}" stroke="#fff" stroke-opacity=".55" stroke-width="1.5" stroke-linecap="round"/>` +

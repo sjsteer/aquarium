@@ -13,6 +13,8 @@ npx -y -p typescript tsc -p .     # type check
 npx -y prettier@3.10.3 --write .  # format
 ```
 
+- `.github/workflows/ci.yml` runs the format check, `validate` and the tests on every PR and on `main`. The type check stays local, since its types need a signed-in Claude Code.
+- To release, raise `version` in `.claude-plugin/plugin.json`. Once that is on `main` and passes, CI tags it `aquarium--v<version>`.
 - There is no build step and no `package.json`.
 - A single test cannot be run: the command takes only the mod's folder, and the test kit has no `test.only`.
 - The type check needs `.claude-plugin/types/`, which git ignores. Claude Code writes it once it has loaded the mod, for example with `claude --plugin-dir .`. `claude-code/index.d.ts` in there is the full API: search it for an event or a `$` call.

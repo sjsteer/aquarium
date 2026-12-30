@@ -50,13 +50,26 @@ const BAND_ROWS = 3
 // All fish share one value, and `update` gives up after a number of tries when
 // others keep writing it. So the changes wait in line, or a burst would lose some.
 let last: Promise<unknown> = Promise.resolve()
+// The status line on screen. A reload may leave one behind, so it starts as one that never matches.
+let shown: string | undefined = ''
 function changeTank($: EngineInterface, fn: (list: Fish[], now: number) => Fish[]) {
   const mine = last.then(async () => {
     const now = await $.clock.now()
-    await update($, tank, list => settle(fn(list, now), now))
+    const status = statusOf(await update($, tank, list => settle(fn(list, now), now)))
+    if (status !== shown) $.ui.status((shown = status))
   })
   last = mine.catch(() => {})
   return mine
+}
+
+/** The stuck fish in words, seen even while the pane is closed; nothing when none are. */
+function statusOf(list: Fish[]) {
+  const count = (mode: Fish['mode']) => list.filter(fish => fish.mode === mode).length
+  const [waiting, circling] = [count('waiting'), count('circling')]
+  return (
+    [waiting && `${waiting} waiting on you`, circling && `${circling} going in circles`].filter(Boolean).join(' · ') ||
+    undefined
+  )
 }
 
 /** Changes one fish. The main loop and agents with no fish are ignored. */

@@ -87,6 +87,10 @@ The terminal can't draw SVG, so it has a simpler tank of characters, with the sa
 
 A narrow terminal has no room for the pane until the user opens it. So while the pane is not on screen, a line above the prompt names each stuck subagent and why, three at most, then "+2 more: /aquarium". Claude Code's own permission request takes that place while it is up, so the line mostly tells of subagents going in circles.
 
+### Status line
+
+While any subagent is stuck, the status line counts them, even with the pane closed: "1 waiting on you · 2 going in circles". It is cleared when none are.
+
 ### Notification
 
 Claude Code already notifies the user when a subagent asks for permission, so the tank sends nothing itself. The user answers in the chat as usual.

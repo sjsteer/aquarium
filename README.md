@@ -22,7 +22,7 @@ It only watches. You answer permission requests in the chat as usual.
 
 The tank is drawn with characters there, and swims too:
 
-![A Claude Code session in a terminal, with the tank beside the chat: one fish spins after npm test failed four times, another hangs on a hook until its request to run touch docs.md is approved, and each swims off when it finishes](.docs/images/terminal.gif)
+![The tank in a terminal, with the rows below it: one fish spins after npm test failed four times, another hangs on a hook until its request to run touch docs.md is approved, and each swims off when it finishes](.docs/images/terminal.gif)
 
 - **Narrow terminal:** the pane opens by itself from 144 columns, beside the chat in fullscreen mode and above the prompt otherwise. In a narrower one, until you open it with `/aquarium`, stuck subagents are named right above the prompt. While Claude Code shows a permission request, the request takes that place.
 - **Short terminal:** the tank shrinks, then gives way to the rows: beside the chat under about 17 lines, above the prompt under about 40 in fullscreen mode, or 24 otherwise.

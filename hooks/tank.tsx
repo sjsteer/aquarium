@@ -44,10 +44,8 @@ export default function Tank({ fish, columns, rows }: TankProps, surface: Client
 
   // shortcut: stuck fish that do not fit side by side are left out; the rows below name
   // them all. Give them a second line once people run that many.
-  const stuck = fish.filter(one => one.sign)
-  const slots = Math.max(1, Math.floor(columns / 26))
-  const shown = stuck.slice(0, slots)
-  const slotWidth = Math.floor(columns / Math.min(slots, Math.max(1, shown.length)))
+  const shown = fish.filter(one => one.sign).slice(0, Math.max(1, Math.floor(columns / 26)))
+  const slotWidth = Math.floor(columns / shown.length)
 
   return (
     // The sea is painted, as the colors are too light for a light terminal.

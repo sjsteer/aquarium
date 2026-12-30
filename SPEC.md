@@ -80,7 +80,7 @@ The terminal can't draw SVG, so it has a simpler tank of characters, with the sa
 - Stuck fish hang or turn side by side under the surface, each with its name and reason. As many are drawn as fit, about 26 columns each; the rows name them all.
 - Working fish swim below them with their names, or in the whole tank while none is stuck. In a crowd they are `><>`, without names.
 - Bubbles are scenery only. What a subagent just did is in its row.
-- The tank is 14 lines high, or half the pane's height if that is less, but at least 8. It gives way to the rows when it would leave them fewer than 3 lines, as in a fullscreen terminal of under about 40 lines.
+- The tank is 14 lines high, or half the pane's height if that is less, but at least 8. It gives way to the rows when it would leave them fewer than 3 lines, as above the prompt in a fullscreen terminal of under about 40 lines.
 - Above the prompt, an empty tank is not drawn, only "No subagents running".
 - The sea behind it is painted dark, so that it reads the same in a light terminal.
 - It holds still when reduced motion is on, or when the terminal says that its window is not in front.

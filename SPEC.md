@@ -1,6 +1,6 @@
 # Aquarium: a live view of Claude Code subagents
 
-Status: approved, 29 December 2026
+Status: approved, 29 December 2026. Updated 30 December 2026 with what the tests in the desktop app showed.
 
 Items marked **(call)** are choices made while writing this spec, not things the user asked for. Change any of them.
 
@@ -17,7 +17,7 @@ The aquarium is a pane beside the chat where every subagent is a fish. It has tw
 
 - At a glance, see which subagents are waiting on the user or going in circles, and why.
 - See what each subagent just did, without opening anything.
-- Get a Mac notification when a subagent is waiting on the user.
+- Get a Mac notification when a subagent is waiting on the user. Claude Code already sends one, so the tank sends none.
 - Look like 8-bit art, made as modern as possible, with no flicker.
 
 ## Not in the first version (call)
@@ -72,14 +72,11 @@ What a subagent writes between steps isn't shown in the first version. **(call)*
 
 ### Rows under the tank
 
-There is one row per subagent, with its state, name and latest activity. Stuck ones come first. Clicking a fish or its row opens its last 12 bubbles in full and how long it has been running. A finished subagent's row stays for one minute. **(call)**
+There is one row per subagent, with its state, name and latest activity. Stuck ones come first. Clicking a row opens its last 12 bubbles in full and how long it has been running. A finished subagent's row stays for one minute. **(call)**
 
 ### Notification
 
-- Sent once per permission request, only for a subagent that is waiting. Circling never sends one. **(call)**
-- Example: "Build login form is waiting on you: wants to run `git push`".
-- Shows only the first line of the command, cut to 60 characters.
-- The user answers in the chat as usual.
+Claude Code already notifies the user when a subagent asks for permission, so the tank sends nothing itself. The user answers in the chat as usual.
 
 ### Look
 
@@ -88,6 +85,7 @@ There is one row per subagent, with its state, name and latest activity. Stuck o
 - Deep-sea palette, soft light shafts, glow and a sense of depth.
 - Clean modern lettering for names, signs and bubbles, not a pixel font.
 - State is never shown by color or motion alone: every stuck fish has a written sign.
+- In a crowd (more than 12 subagents) fish are smaller, and only stuck ones are named.
 - If the user's Mac asks for reduced motion, fish hold still and signs still appear, provided the pane can detect that setting. **(call)**
 
 ## Rules
@@ -100,7 +98,7 @@ Starts when Claude Code shows a permission request for that subagent. Ends when 
 
 Look at the subagent's last 10 finished steps. It is circling if either is true:
 
-- The same step has failed at least 3 times and its latest try also failed. Other steps in between don't reset this, so fail, edit, fail, edit, fail counts.
+- The same step has failed at least 3 times and its latest try also failed. Other steps in between don't reset this, so fail, edit, fail, edit, fail counts. A command is the same step whatever description it is given.
 - The last 3 steps were the exact same call with the same outcome. Three different edits to one file don't count.
 
 It ends as soon as neither is true.
@@ -115,51 +113,59 @@ It ends as soon as neither is true.
 
 | Approach | For | Against |
 |---|---|---|
-| **Pane in Claude Code, plus a notification (chosen)** | Beside the work, nothing extra to run, least to build | Probably one session per pane; circling is visible only when you look |
+| **Pane in Claude Code (chosen)** | Beside the work, nothing extra to run, least to build | Probably one session per pane; circling is visible only when you look |
 | Small tank floating over other apps | Always in view | Takes screen space, needs a background program and more building |
 | Full browser window for all sessions | One tank for everything | Hidden behind other apps, needs a background program |
 
-The user preferred the pane. The notification covers the time they spend in other apps.
+The user preferred the pane. Claude Code's own notification covers the time they spend in other apps.
 
 ## How it's built
 
 It is a Claude Code mod: a small add-on that listens to session events and draws a pane.
 
-**Events to listen to.** Each one identifies the subagent it came from.
+**Events to listen to.** Each one identifies the subagent it came from. Ids without a fish, and the `SubagentHandback` tool, are ignored.
 
 | Need | Event |
 |---|---|
-| Start, name and parent | `agent.spawn`, `classic.SubagentStart` |
-| Steps and results | `classic.PreToolUse`, `classic.PostToolUse`, `classic.PostToolUseFailure` |
-| Waiting on the user | `classic.PermissionRequest` |
-| Finish and final report | `classic.SubagentStop` |
-| Already running, stopped or failed | `$.agent.list()` |
+| Start, name and parent | `agent.spawn` for the name and parent; the fish appears at its first `turn.start`, and comes back at a later one |
+| Step starts | `tool.check` (`classic.PreToolUse` has no agent id) |
+| Results | `classic.PostToolUse`, `classic.PostToolUseFailure` |
+| Waiting on the user | `classic.PermissionRequest`, matched to its step by tool and input |
+| Allowed | `tool.run`, for Bash, Edit, Write and NotebookEdit |
+| Denied | `tool.call` settling, for the same four |
+| Allowed or denied, any other tool | Its result, or `classic.PostToolBatch` |
+| Finished, stopped or crashed | `turn.complete` (a stopped subagent raises no `classic.SubagentStop`) |
+| Already running | `$.agent.list()` |
+
+Listening to `tool.run` or `tool.call` turns off some of Claude Code's own behavior for that tool, such as moving slow web fetches to the background. That is why only four tools are heard there.
 
 Every listener passes its event on unchanged.
 
-**Drawing.** Replacing the whole picture on each update makes the tank flicker, as an early prototype showed. The proposed fix is transparent layers: a background that never changes, one layer per fish and one per bubble. A layer is redrawn only when its own content changes, and movement is animated inside it. This hasn't been tried yet.
+**Drawing.** Replacing the whole picture on each update makes the tank flicker, as an early prototype showed. The fix is transparent layers: a background that never changes, one layer per fish and one per bubble. A layer is redrawn only when its own content changes, and movement is animated inside it.
 
 **Limits that matter**
 - The desktop app draws pictures as SVG, at most 131,072 characters each. The terminal can't draw SVG.
 - Redraws are capped at 10 a second, so smooth movement can't depend on them.
 
-## Prove these first
+## Proved first
 
-Settle these before building the rest. If one fails, use the fallback.
+Tested in the desktop app on 30 December 2026.
 
-| Question | Fallback |
+| Question | Answer |
 |---|---|
-| Does layering stop the flicker? | Draw the tank with a `Client` region, which stays in place and runs its own animation |
-| Can the fish be clicked? | Click the rows only |
-| Does a real permission request hook the right fish? So far this is only simulated. | None: this is essential, so stop and rethink |
-| Can we tell when a request is allowed, before a long command finishes? The step's result arrives only at the end. `tool.run` signals it, but listening to it turns off some of Claude Code's own behavior, such as moving slow web fetches to the background. | Free the fish when the step ends |
-| Does Claude Code already send its own notification for this? | If so, don't send a second one |
-| Is the tank readable with 30 fish? | Smaller fish, with names only on stuck ones |
+| Does layering stop the flicker? | Yes |
+| Can the fish be clicked? | No: click the rows only |
+| Does a real permission request hook the right fish? | Yes |
+| Can we tell when a request is allowed, before a long command finishes? | Yes, by `tool.run` |
+| Does Claude Code already send its own notification for this? | Yes, so the tank sends none |
+| Is the tank readable with 30 fish? | Too busy: smaller fish, with names only on stuck ones |
+
+Real permission requests need Manual mode. Auto mode approved harmless commands without asking.
 
 ## Done when
 
 1. Changing one fish's state causes no visible flicker elsewhere in the tank.
-2. A real subagent's permission request hooks the right fish, names the request and sends exactly one notification while another app is in front.
+2. A real subagent's permission request hooks the right fish, names the request, and exactly one notification appears (Claude Code's own) while another app is in front.
 3. A subagent that fails the same step three times goes dizzy, and recovers when that step passes.
 4. Bubbles show real steps and results as they happen.
 5. With 30 subagents running, every stuck one can still be picked out and named.

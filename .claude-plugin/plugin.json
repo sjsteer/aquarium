@@ -1,0 +1,7 @@
+{
+  "name": "aquarium",
+  "version": "0.1.0",
+  "author": { "name": "sjsteer" },
+  "description": "A pane where every subagent is a fish, and a stuck one is impossible to miss",
+  "types": "./types/index.d.ts"
+}

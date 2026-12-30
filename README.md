@@ -8,15 +8,15 @@ It only watches. You answer permission requests in the chat as usual.
 
 ## What the fish tell you
 
-| Subagent             | In the tank                                                                                                                                             | What the fish does                                                |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| **Waiting on you**   | <img src=".docs/images/waiting.png" width="280" alt="An orange fish hanging on a hook, with an amber sign: Fix login test wants to run git push">       | Hangs on a hook near the surface.<br>Its sign says what it wants. |
-| **Going in circles** | <img src=".docs/images/circling.png" width="280" alt="An orange fish spinning under small stars, with a pink sign: Fix login test, npm test failed ×4"> | Spins on the spot.<br>Its sign says what it keeps repeating.      |
-| **Working**          | <img src=".docs/images/working.png" width="280" alt="An orange fish swimming, with two bubbles above it: npm test, and 42 tests passed">                | Swims across the tank.<br>Its steps and results rise as bubbles.  |
-| **Finished**         | <img src=".docs/images/finished.png" width="280" alt="A fading orange fish swimming off, with a bubble above it: Login test fixed">                     | Swims off and fades.<br>So does one that is stopped or crashes.   |
+| Subagent             | In the tank                                                                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Waiting on you**   | <img src=".docs/images/waiting.gif" width="480" alt="An orange fish swinging on a hook, with an amber sign: Fix login test wants to run git push">      |
+| **Going in circles** | <img src=".docs/images/circling.gif" width="480" alt="An orange fish spinning under small stars, with a pink sign: Fix login test, npm test failed ×4"> |
+| **Working**          | <img src=".docs/images/working.gif" width="480" alt="An orange fish swimming past, while two bubbles rise from it: npm test, and 42 tests passed">      |
+| **Finished**         | <img src=".docs/images/finished.gif" width="480" alt="An orange fish swimming off and fading, while a last bubble rises: Login test fixed">             |
 
 - **Size:** a subagent started by another subagent is a smaller fish. In a crowd, all working fish shrink and lose their names, but stuck ones keep their signs.
-- **Rows below the tank:** one per subagent, stuck ones first. Click one for its last 12 bubbles. The row of a subagent that ended says how, and stays for a minute.
+- **Rows below the tank:** one per subagent, stuck ones first. Click one for its last 12 bubbles. The row of a subagent that ended says whether it finished, was stopped or crashed, and stays for a minute.
 
 ## Install
 

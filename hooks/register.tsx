@@ -3,10 +3,10 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { End, Fish } from '../types'
 import { background, bubbleLayer, bubblesShown, emptySign, fishLayer, isGone, isStuck, tankSize } from './draw'
-import { allow, ask, close, finish, finishStep, prune, reason, settle, start, step } from './fish'
+import { allow, ask, close, finish, finishStep, prune, settle, start, step } from './fish'
 
 const PANE = { id: 'aquarium', title: 'Aquarium' }
-const tank = atom({ plugin: 'aquarium', key: 'tank' } as const, [], { shape: 'tank-1' })
+const tank = atom({ plugin: 'aquarium', key: 'tank' } as const, [], { shape: 'tank-2' })
 const opened = atom({ plugin: 'aquarium', key: 'opened' } as const, '')
 
 // Hooking `tool.run` or `tool.call` for a tool turns off some of Claude Code's
@@ -66,6 +66,11 @@ function duration(ms: number) {
 }
 
 export const register: Register = on => {
+  // A workflow's agent may run on another machine, where nothing tells when it
+  // ends. So it gets a fish only once its own loop is heard, in either order.
+  const unheard = new Map<string, string>()
+  const heard = new Set<string>()
+
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'aquarium', description: 'Show this session’s subagents as fish' })
     void $.ui.open(PANE)
@@ -87,8 +92,9 @@ export const register: Register = on => {
   on('agent.spawn', async ($, e, next) => {
     const spawned = await next(e)
     const id = spawned.agentId
-    if (id) {
-      const name = e.description || e.subagentType
+    const name = e.description || e.subagentType
+    if (id && e.workflow && !heard.has(id)) unheard.set(id, name)
+    else if (id) {
       await changeTank($, (list, now) => start(list, { id, name, isChild: !!e.parentAgentId, startedAt: now }, now))
     }
 
@@ -98,8 +104,9 @@ export const register: Register = on => {
   on('turn.start', async ($, e, next) => {
     const id = e.agentId
     if (id) {
-      const known = (await read($, tank)).find(fish => fish.id === id)
-      if (known) await changeTank($, (list, now) => start(list, known, now))
+      heard.add(id)
+      const name = (await read($, tank)).find(fish => fish.id === id)?.name ?? unheard.get(id)
+      if (name) await changeTank($, (list, now) => start(list, { id, name, isChild: false, startedAt: now }, now))
       else await catchUp($)
     }
 
@@ -182,7 +189,7 @@ export const register: Register = on => {
         {drawTank()}
         {rows.map(fish => {
           const { label, color } = STATES[fish.mode]
-          const latest = reason(fish) || (fish.bubbles.at(-1)?.text ?? '')
+          const latest = fish.sign || (fish.bubbles.at(-1)?.text ?? '')
           return (
             <Box flexDirection="column">
               <Button
@@ -257,7 +264,7 @@ export const register: Register = on => {
           )}
           {group(
             lanes.map(fish =>
-              layer(fish && isStuck(fish) ? fishLayer(fish, size) : '', fish ? `${fish.name} ${reason(fish)}` : ''),
+              layer(fish && isStuck(fish) ? fishLayer(fish, size) : '', fish ? `${fish.name} ${fish.sign}` : ''),
             ),
           )}
         </Box>

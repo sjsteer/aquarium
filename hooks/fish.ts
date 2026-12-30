@@ -19,10 +19,10 @@ const VERBS: Record<string, [verb: string, argument: string]> = {
 
 const linesOf = (text: string) =>
   text
-    // Colour codes, then whatever else an SVG document may not hold.
+    // Colour codes, then every control character and half letter: one refuses the whole pane.
     .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
     .split(/[\r\n]+/)
-    .map(line => line.replace(/[^\x20-\uFFFD]+/g, ' ').trim())
+    .map(line => line.replace(/[^\x20-\x7e\xa0-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]+/gu, ' ').trim())
     .filter(Boolean)
 export const firstLine = (text: string) => linesOf(text)[0] ?? ''
 export const lastLine = (text: string) => linesOf(text).at(-1) ?? ''
@@ -65,9 +65,9 @@ export function circling(done: DoneStep[]): Loop | undefined {
 }
 
 /** Why a stuck fish is stuck, as its sign says it. */
-export function reason(fish: Fish) {
-  if (fish.mode === 'waiting') return fish.open.find(step => step.isWaiting)?.want ?? ''
-  const loop = fish.mode === 'circling' ? circling(fish.done) : undefined
+function signOf(fish: Fish, mode: Mode) {
+  if (mode === 'waiting') return fish.open.find(step => step.isWaiting)?.want ?? ''
+  const loop = mode === 'circling' ? circling(fish.done) : undefined
   return loop ? `\`${loop.what}\` ${loop.isFailed ? 'failed' : 'repeated'} ×${loop.count}` : ''
 }
 
@@ -82,7 +82,7 @@ const modeOf = (fish: Fish): Mode =>
   (fish.open.some(step => step.isWaiting) ? 'waiting' : circling(fish.done) ? 'circling' : 'working')
 
 /**
- * Run after every change: gives each fish its mode, size and spot. A fish whose
+ * Run after every change: gives each fish its mode, sign, size and spot. A fish whose
  * stance did not change keeps every value it is drawn from, so its layer stays put.
  */
 export function settle(tank: Fish[], now: number): Fish[] {
@@ -93,19 +93,22 @@ export function settle(tank: Fish[], now: number): Fish[] {
   const taken = tank.filter(fish => !moves(fish)).map(fish => ({ mode: fish.mode, spot: fish.spot }))
 
   return tank.map(fish => {
-    if (!moves(fish) && fish.isSmall === isSmall) return fish
     const mode = modeOf(fish)
+    const sign = signOf(fish, mode)
+    if (!moves(fish) && fish.isSmall === isSmall && fish.sign === sign) return fish
     const spot = moves(fish) ? lowestFree(taken.filter(one => one.mode === mode).map(one => one.spot)) : fish.spot
     taken.push({ mode, spot })
     const was = { mode: fish.mode, since: fish.since, spot: fish.spot }
-    return { ...fish, isSmall, mode, spot, was, since: now }
+    return { ...fish, isSmall, sign, mode, spot, was, since: now }
   })
 }
 
-const bubble = (fish: Fish, text: string, now: number): Bubble[] =>
-  text
-    ? [...fish.bubbles, { id: (fish.bubbles.at(-1)?.id ?? -1) + 1, at: now, text: cut(text, 500) }].slice(-12)
-    : fish.bubbles
+function bubble(fish: Fish, text: string, now: number): Bubble[] {
+  if (!text) return fish.bubbles
+  const id = (fish.bubbles.at(-1)?.id ?? -1) + 1
+  const { mode, since, spot, was } = fish
+  return [...fish.bubbles, { id, at: now, text: cut(text, 500), from: { mode, since, spot, was } }].slice(-12)
+}
 
 export type Start = { id: string; name: string; isChild: boolean; startedAt: number }
 
@@ -119,7 +122,8 @@ export function start(tank: Fish[], one: Start, now: number): Fish[] {
   const stance = { mode: 'working', since: now, spot: 0 } as const
   const lane = lowestFree(tank.map(fish => fish.lane))
   const isSmall = tank.some(fish => fish.isSmall)
-  return [...tank, { ...one, ...stance, was: stance, lane, isSmall, open: [], done: [], bubbles: [] }]
+  const name = firstLine(one.name)
+  return [...tank, { ...one, ...stance, name, was: stance, lane, sign: '', isSmall, open: [], done: [], bubbles: [] }]
 }
 
 export function step(fish: Fish, id: string, tool: string, input: unknown, now: number): Fish {

@@ -1,8 +1,8 @@
 // The tank as SVG layers, all of one size and laid over each other. A layer's
 // markup changes only when its own fish or bubble does, and all movement is CSS
 // inside it, so a redraw never touches the rest of the tank.
-import type { Bubble, Fish, Stance } from '../types'
-import { cut, reason } from './fish'
+import type { Bubble, Fish, Place, Stance } from '../types'
+import { cut } from './fish'
 
 export type Size = { width: number; height: number }
 type Point = { x: number; y: number }
@@ -14,10 +14,11 @@ const GLIDE_MS = 1200
 const CELL = { width: 158, height: 84 }
 const FONT = 'font-family="system-ui,-apple-system,sans-serif"'
 
-// shortcut: takes a column as 8px wide, let the surface say once it reports pixels.
+// shortcut: takes a column as 9px wide and rounds up, since the app shrinks a
+// picture to the pane but never widens it. Use the real width once a surface says it.
 // In steps, so that dragging the pane's edge does not redraw the tank all the way.
 export const tankSize = (columns: number): Size => ({
-  width: Math.min(1000, Math.max(320, Math.floor((columns * 8) / 40) * 40)),
+  width: Math.min(1600, Math.max(320, Math.ceil((columns * 9) / 40) * 40)),
   height: HEIGHT,
 })
 
@@ -158,8 +159,10 @@ function spotOf({ mode, spot }: Stance, { width, height }: Size): Point {
   const columns = Math.max(1, Math.floor(width / CELL.width))
   const rows = Math.floor(height / CELL.height)
   const turn = spot % columns
-  // From the middle column outwards.
-  const column = Math.floor((columns - 1) / 2) + (turn % 2 ? (turn + 1) / 2 : -turn / 2)
+  // From the middle column outwards; for dizzy ones the other way, so that where
+  // the two meet in a row they share a place only once the tank is full.
+  const nth = mode === 'waiting' ? turn : columns - 1 - turn
+  const column = Math.floor((columns - 1) / 2) + (nth % 2 ? (nth + 1) / 2 : -nth / 2)
   const row = Math.floor(spot / columns)
   // shortcut: past a full tank signs overlap, shifted; the rows below still name every one.
   const again = Math.floor(row / rows) * 12
@@ -185,18 +188,17 @@ const rest = (stance: Stance, lane: number, at: number, size: Size): Point =>
 /** Where a fish is at a time, on its way from its last stance included. */
 // shortcut: counts from when the stance changed, so once the pane was hidden and
 // shown again bubbles may rise beside their fish until its next change of stance.
-function positionAt(fish: Fish, at: number, size: Size): Point {
-  if (at < fish.since) return rest(fish.was, fish.lane, at, size)
-  const to = rest(fish, fish.lane, at, size)
-  const { x, y } = glideFrom(fish, size)
-  const left = (1 - Math.min(1, (at - fish.since) / GLIDE_MS)) ** 3
+function positionAt(place: Place, lane: number, at: number, size: Size): Point {
+  const to = rest(place, lane, at, size)
+  const { x, y } = glideFrom(place, lane, size)
+  const left = (1 - Math.min(1, (at - place.since) / GLIDE_MS)) ** 3
   return { x: to.x + x * left, y: to.y + y * left }
 }
 
 /** How far from its new place a fish is as its stance changes. */
-function glideFrom(fish: Fish, size: Size): Point {
-  const from = rest(fish.was, fish.lane, fish.since, size)
-  const to = rest(fish, fish.lane, fish.since, size)
+function glideFrom(place: Place, lane: number, size: Size): Point {
+  const from = rest(place.was, lane, place.since, size)
+  const to = rest(place, lane, place.since, size)
   return { x: from.x - to.x, y: from.y - to.y }
 }
 
@@ -206,7 +208,7 @@ const scaleOf = (fish: Fish) => (fish.isSmall ? 0.55 : 1) * (fish.isChild ? 0.72
 
 export function fishLayer(fish: Fish, size: Size) {
   const drawn = sprite(fish.lane % SPECIES.length)
-  const from = glideFrom(fish, size)
+  const from = glideFrom(fish, fish.lane, size)
   const glide =
     `.glide{animation:glide ${GLIDE_MS}ms cubic-bezier(.2,.7,.3,1)}` +
     `@keyframes glide{from{transform:translate(${n(from.x)}px,${n(from.y)}px)}}`
@@ -251,7 +253,7 @@ function stuckLayer(fish: Fish, size: Size, drawn: string, glide: string) {
   const sign =
     `<g transform="translate(0 24)"><rect x="${-width / 2}" width="${width}" height="34" rx="7" fill="#07142b" fill-opacity=".94" stroke="${color}" stroke-width="1.5"/>` +
     `<text text-anchor="middle" ${FONT} font-size="11"><tspan x="0" y="14" font-weight="650" fill="#fff">${escape(cut(fish.name, 24))}</tspan>` +
-    `<tspan x="0" y="27" font-size="10.5" fill="${color}">${escape(cut(reason(fish).replace(/`/g, ''), 27))}</tspan></text></g>`
+    `<tspan x="0" y="27" font-size="10.5" fill="${color}">${escape(cut(fish.sign.replace(/`/g, ''), 27))}</tspan></text></g>`
   const glow =
     `<defs><radialGradient id="g"><stop stop-color="${color}" stop-opacity=".75"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient></defs>` +
     '<circle class="glow" r="40" fill="url(#g)"/>'
@@ -279,7 +281,7 @@ export function bubbleLayer(fish: Fish, bubble: Bubble, size: Size) {
   const text = cut(bubble.text, 30)
   // shortcut: letter widths are guessed, there is no way to measure text here.
   const width = Math.min(size.width - 8, [...text].length * 6 + 20)
-  const from = positionAt(fish, bubble.at, size)
+  const from = positionAt(bubble.from, fish.lane, bubble.at, size)
   const x = Math.min(size.width - width / 2 - 4, Math.max(width / 2 + 4, from.x))
   const y = Math.max(30, from.y - 24)
   const rise = Math.min(96, y - 14)

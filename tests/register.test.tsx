@@ -38,8 +38,8 @@ function engine(on: On, agents: Agent[] = []) {
 }
 
 const begin = ($: Engine) => $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-const spawn = ($: Engine) =>
-  $.agent.spawn({ prompt: 'Do it', description: AGENT.description, subagentType: AGENT.type } as never)
+const spawn = ($: Engine, more = {}) =>
+  $.agent.spawn({ prompt: 'Do it', description: AGENT.description, subagentType: AGENT.type, ...more } as never)
 const complete = ($: Engine, reason: 'answer' | 'aborted' | 'error', answer = '') =>
   $.turn.complete({ agentId: AGENT.id, turnId: 't', reason, answer, isAborted: reason === 'aborted', durationMs: 1 })
 
@@ -156,6 +156,26 @@ test('the main loop, unknown agents and the handback draw nothing', async ($, on
   expect(await rows($)).toEqual([])
   await spawn($)
   await $.tool.check({ tool: 'SubagentHandback', input: {}, agentId: AGENT.id, tool_use_id: 'h' } as never)
+  expect(await rows($)).toEqual(['Working: Build login form. '])
+})
+
+test('a workflow agent gets a fish once its loop is heard here, in either order', async ($, on) => {
+  engine(on)
+  await begin($)
+  const workflow = { workflow: { runId: 'wf_1', agentIndex: 1 } }
+  const turn = { agentId: AGENT.id, turnId: 't', text: '' }
+  await spawn($, workflow)
+  expect(await rows($)).toEqual([])
+  await $.turn.start(turn)
+  expect(await rows($)).toEqual(['Working: Build login form. '])
+})
+
+test('a workflow agent heard before its spawn settles gets a fish too', async ($, on) => {
+  engine(on)
+  await begin($)
+  await $.turn.start({ agentId: AGENT.id, turnId: 't', text: '' })
+  expect(await rows($)).toEqual([])
+  await spawn($, { workflow: { runId: 'wf_1', agentIndex: 1 } })
   expect(await rows($)).toEqual(['Working: Build login form. '])
 })
 

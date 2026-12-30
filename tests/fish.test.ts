@@ -1,7 +1,7 @@
 import { describe as group, expect, test } from 'claude-code/testing'
 
 import { background, bubbleLayer, bubblesShown, emptySign, fishLayer, tankSize } from '../hooks/draw'
-import { ask, circling, describe, finishStep, reason, settle, start, step } from '../hooks/fish'
+import { allow, ask, circling, describe, finishStep, settle, start, step } from '../hooks/fish'
 import type { Fish } from '../types'
 
 const swim = (count: number) => {
@@ -61,7 +61,7 @@ test('a fish both waiting and circling shows as waiting', () => {
   fish = ask(step(fish, 's', 'Bash', { command: 'git push' }, 1), 'Bash', { command: 'git push' })
   const [shown] = settle([fish], 1)
   expect(shown?.mode).toBe('waiting')
-  expect(reason(shown!)).toBe('wants to run `git push`')
+  expect(shown?.sign).toBe('wants to run `git push`')
 })
 
 test('one fish getting stuck leaves every other layer as it was', () => {
@@ -78,6 +78,40 @@ test('a freed spot does not move the fish that are still stuck', () => {
   expect(asked.map(fish => fish.spot)).toEqual([0, 1, 2])
   const freed = settle(asked.map(fish => (fish.id === 'a0' ? { ...fish, open: [] } : fish)), 20)
   expect(freed.slice(1)).toEqual(asked.slice(1))
+})
+
+test('waiting and dizzy fish share no place while one is free', () => {
+  for (const columns of [30, 50, 100]) {
+    const size = tankSize(columns)
+    const room = Math.floor(size.width / 158) * 4
+    const stuck = swim(room).map((fish, i) => {
+      if (i % 3) return ask(fish, 'Bash', { command: 'x' })
+      for (let n = 0; n < 3; n++) fish = run(fish, 'npm test', true)
+      return fish
+    })
+    const places = settle(stuck, 10).map(fish => /<g transform="translate\([^)]+\)/.exec(fishLayer(fish, size))![0])
+    expect(new Set(places).size).toBe(room)
+  }
+})
+
+test('a sign that changes does not send its fish gliding in again', () => {
+  let [fish] = swim(1)
+  for (let i = 0; i < 3; i++) fish = run(fish!, 'npm test', true)
+  const [dizzy] = settle([fish!], 100)
+  const [dizzier] = settle([run(dizzy!, 'npm test', true)], 9000)
+  expect(dizzier?.sign).toBe('`npm test` failed ×4')
+  expect(fishLayer(dizzier!, tankSize(60)).includes('from{transform:translate(0px,0px)}')).toBe(true)
+})
+
+test('a rising bubble stays put while its fish is hooked and freed', () => {
+  const size = tankSize(60)
+  const input = { command: 'git push' }
+  const [before] = settle([step(swim(1)[0]!, 's', 'Bash', input, 5000)], 5000)
+  const [hooked] = settle([ask(before!, 'Bash', input)], 5500)
+  const [freed] = settle([allow(hooked!, 's')], 6000)
+  const drawn = [before!, hooked!, freed!].map(fish => bubbleLayer(fish, fish.bubbles[0]!, size))
+  expect(freed?.mode).toBe('working')
+  expect(new Set(drawn).size).toBe(1)
 })
 
 test('in a tank of 30 every stuck fish is named, and only those', () => {
@@ -100,6 +134,13 @@ test('text from a subagent cannot break a picture', () => {
   const markup = bubbleLayer(said, said.bubbles.at(-1)!, size) + fishLayer(said, size)
   expect(markup.includes('<script>')).toBe(false)
   expect(markup.includes('<b>')).toBe(false)
+})
+
+test('no control character or half letter gets through, a name included', () => {
+  const bad = 'a\x7fb\x9fc\ud83dd 🐟'
+  const [fish] = start([], { id: 'a', name: bad, isChild: false, startedAt: 0 }, 0)
+  expect(fish?.name).toBe('a b c d 🐟')
+  expect(run(fish!, 'x', false, bad).bubbles[0]?.text).toBe('a b c d 🐟')
 })
 
 test('every picture stays under the 131,072 characters a surface takes', () => {

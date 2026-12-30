@@ -5,18 +5,22 @@ export type Mode = 'working' | 'waiting' | 'circling' | End
 export type OpenStep = { id: string; key: string; want: string; isWaiting: boolean }
 /** A finished step. `outcome` tells two results of the same call apart. */
 export type DoneStep = { key: string; what: string; isFailed: boolean; outcome: string }
-export type Bubble = { id: number; at: number; text: string }
-/** Where a fish is drawn: what it is doing, since when, and its place among the stuck. */
+/** What a fish is doing, since when, and its place among the stuck. */
 export type Stance = { mode: Mode; since: number; spot: number }
+/** Where a fish is drawn: its stance, and the one it is gliding over from. */
+export type Place = Stance & { was: Stance }
+/** `from` is kept because the fish may have moved on while the bubble still rises. */
+export type Bubble = { id: number; at: number; text: string; from: Place }
 
-export type Fish = Stance & {
+export type Fish = Place & {
   id: string
   name: string
   isChild: boolean
   isSmall: boolean
   /** Fixed for the fish's life, so its layer never moves among the others. */
   lane: number
-  was: Stance
+  /** Why it is stuck, in words; empty when it is not. */
+  sign: string
   startedAt: number
   end?: { how: End; at: number }
   open: OpenStep[]

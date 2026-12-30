@@ -45,12 +45,12 @@ It would need a README and a license, which Claude Code's plugin directory requi
 
 ### The tank
 
-| Subagent is | Fish | Sign |
-|---|---|---|
-| Working | Swims smoothly across the tank | Name under the fish |
+| Subagent is         | Fish                                          | Sign                                               |
+| ------------------- | --------------------------------------------- | -------------------------------------------------- |
+| Working             | Swims smoothly across the tank                | Name under the fish                                |
 | Waiting on the user | Hooked on a line near the surface, amber glow | Name, and what it wants: "wants to run `git push`" |
-| Going in circles | Swims in tight, dizzy circles, rose glow | Name, and what it repeats: "`npm test` failed ×4" |
-| Finished | Swims off and fades | None |
+| Going in circles    | Swims in tight, dizzy circles, rose glow      | Name, and what it repeats: "`npm test` failed ×4"  |
+| Finished            | Swims off and fades                           | None                                               |
 
 - If a subagent is both waiting and circling, it shows as waiting. **(call)**
 - Stuck fish and their signs are always drawn in front of everything else.
@@ -63,6 +63,7 @@ It would need a README and a license, which Claude Code's plugin directory requi
 Each bubble is one line, cut to about 30 characters. It rises from the fish for about 7 seconds, then pops. **(call)**
 
 A bubble appears when a subagent:
+
 - starts a step (a command, file edit, search and so on)
 - gets a command's result, showing the last line of output
 - has a step fail
@@ -111,11 +112,11 @@ It ends as soon as neither is true.
 
 ## Approaches considered
 
-| Approach | For | Against |
-|---|---|---|
-| **Pane in Claude Code (chosen)** | Beside the work, nothing extra to run, least to build | Probably one session per pane; circling is visible only when you look |
-| Small tank floating over other apps | Always in view | Takes screen space, needs a background program and more building |
-| Full browser window for all sessions | One tank for everything | Hidden behind other apps, needs a background program |
+| Approach                             | For                                                   | Against                                                               |
+| ------------------------------------ | ----------------------------------------------------- | --------------------------------------------------------------------- |
+| **Pane in Claude Code (chosen)**     | Beside the work, nothing extra to run, least to build | Probably one session per pane; circling is visible only when you look |
+| Small tank floating over other apps  | Always in view                                        | Takes screen space, needs a background program and more building      |
+| Full browser window for all sessions | One tank for everything                               | Hidden behind other apps, needs a background program                  |
 
 The user preferred the pane. Claude Code's own notification covers the time they spend in other apps.
 
@@ -125,17 +126,17 @@ It is a Claude Code mod: a small add-on that listens to session events and draws
 
 **Events to listen to.** Each one identifies the subagent it came from. Ids without a fish, and the `SubagentHandback` tool, are ignored.
 
-| Need | Event |
-|---|---|
-| Start, name and parent | `agent.spawn` for the name and parent; the fish appears at its first `turn.start`, and comes back at a later one |
-| Step starts | `tool.check` (`classic.PreToolUse` has no agent id) |
-| Results | `classic.PostToolUse`, `classic.PostToolUseFailure` |
-| Waiting on the user | `classic.PermissionRequest`, matched to its step by tool and input |
-| Allowed | `tool.run`, for Bash, Edit, Write and NotebookEdit |
-| Denied | `tool.call` settling, for the same four |
-| Allowed or denied, any other tool | Its result, or `classic.PostToolBatch` |
-| Finished, stopped or crashed | `turn.complete` (a stopped subagent raises no `classic.SubagentStop`) |
-| Already running | `$.agent.list()` |
+| Need                              | Event                                                                                                            |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Start, name and parent            | `agent.spawn` for the name and parent; the fish appears at its first `turn.start`, and comes back at a later one |
+| Step starts                       | `tool.check` (`classic.PreToolUse` has no agent id)                                                              |
+| Results                           | `classic.PostToolUse`, `classic.PostToolUseFailure`                                                              |
+| Waiting on the user               | `classic.PermissionRequest`, matched to its step by tool and input                                               |
+| Allowed                           | `tool.run`, for Bash, Edit, Write and NotebookEdit                                                               |
+| Denied                            | `tool.call` settling, for the same four                                                                          |
+| Allowed or denied, any other tool | Its result, or `classic.PostToolBatch`                                                                           |
+| Finished, stopped or crashed      | `turn.complete` (a stopped subagent raises no `classic.SubagentStop`)                                            |
+| Already running                   | `$.agent.list()`                                                                                                 |
 
 Listening to `tool.run` or `tool.call` turns off some of Claude Code's own behavior for that tool, such as moving slow web fetches to the background. That is why only four tools are heard there.
 
@@ -144,6 +145,7 @@ Every listener passes its event on unchanged.
 **Drawing.** Replacing the whole picture on each update makes the tank flicker, as an early prototype showed. The fix is transparent layers: a background that never changes, one layer per fish and one per bubble. A layer is redrawn only when its own content changes, and movement is animated inside it.
 
 **Limits that matter**
+
 - The desktop app draws pictures as SVG, at most 131,072 characters each. The terminal can't draw SVG.
 - Redraws are capped at 10 a second, so smooth movement can't depend on them.
 
@@ -151,14 +153,14 @@ Every listener passes its event on unchanged.
 
 Tested in the desktop app on 30 December 2026.
 
-| Question | Answer |
-|---|---|
-| Does layering stop the flicker? | Yes |
-| Can the fish be clicked? | No: click the rows only |
-| Does a real permission request hook the right fish? | Yes |
-| Can we tell when a request is allowed, before a long command finishes? | Yes, by `tool.run` |
-| Does Claude Code already send its own notification for this? | Yes, so the tank sends none |
-| Is the tank readable with 30 fish? | Too busy: smaller fish, with names only on stuck ones |
+| Question                                                               | Answer                                                |
+| ---------------------------------------------------------------------- | ----------------------------------------------------- |
+| Does layering stop the flicker?                                        | Yes                                                   |
+| Can the fish be clicked?                                               | No: click the rows only                               |
+| Does a real permission request hook the right fish?                    | Yes                                                   |
+| Can we tell when a request is allowed, before a long command finishes? | Yes, by `tool.run`                                    |
+| Does Claude Code already send its own notification for this?           | Yes, so the tank sends none                           |
+| Is the tank readable with 30 fish?                                     | Too busy: smaller fish, with names only on stuck ones |
 
 Real permission requests need Manual mode. Auto mode approved harmless commands without asking.
 

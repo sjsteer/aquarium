@@ -27,7 +27,11 @@ group('going in circles', () => {
   })
 
   test('it ends when that step passes, or when its failures are ten steps old', () => {
-    const failed: [string, boolean][] = [['npm test', true], ['npm test', true], ['npm test', true]]
+    const failed: [string, boolean][] = [
+      ['npm test', true],
+      ['npm test', true],
+      ['npm test', true],
+    ]
     expect(after(...failed, ['npm test', false])).toBe(undefined)
     expect(after(...failed, ...Array.from({ length: 7 }, (_, i): [string, boolean] => [`${i}`, false]))?.count).toBe(3)
     expect(after(...failed, ...Array.from({ length: 8 }, (_, i): [string, boolean] => [`${i}`, false]))).toBe(undefined)
@@ -75,8 +79,14 @@ test('a step does not keep the file it writes', () => {
 
 test('a fish that is leaving is not drawn again when the crowd thins', () => {
   const crowd = swim(13)
-  const left = settle(crowd.map((fish, i) => (i ? fish : finish(fish, 'finished', '', 50))), 50)
-  const thin = settle(left.map((fish, i) => (i > 7 ? finish(fish, 'finished', '', 60) : fish)), 60)
+  const left = settle(
+    crowd.map((fish, i) => (i ? fish : finish(fish, 'finished', '', 50))),
+    50,
+  )
+  const thin = settle(
+    left.map((fish, i) => (i > 7 ? finish(fish, 'finished', '', 60) : fish)),
+    60,
+  )
   expect([left[0]?.isSmall, thin[1]?.isSmall]).toEqual([true, false])
   expect(thin[0]).toEqual(left[0])
 })
@@ -84,10 +94,18 @@ test('a fish that is leaving is not drawn again when the crowd thins', () => {
 test('fish shrink at 13 and grow back at 8, whatever those that left looked like', () => {
   const sizes = (tank: Fish[]) => [...new Set(tank.filter(fish => !fish.end).map(fish => fish.isSmall))]
   const end = (tank: Fish[], from: number) =>
-    settle(tank.map((fish, i) => (i < from ? fish : finish(fish, 'finished', '', 50))), 50)
+    settle(
+      tank.map((fish, i) => (i < from ? fish : finish(fish, 'finished', '', 50))),
+      50,
+    )
   const add = (tank: Fish[], id: string) => settle(start(tank, { id, name: id, isChild: false, startedAt: 60 }, 60), 60)
   const crowd = swim(13)
-  expect([sizes(swim(12)), sizes(crowd), sizes(end(crowd, 9)), sizes(end(crowd, 8))]).toEqual([[false], [true], [true], [false]])
+  expect([sizes(swim(12)), sizes(crowd), sizes(end(crowd, 9)), sizes(end(crowd, 8))]).toEqual([
+    [false],
+    [true],
+    [true],
+    [false],
+  ])
   expect(sizes(add(end(crowd, 9), 'new'))).toEqual([true])
   expect(sizes(add(end(crowd, 8), 'new'))).toEqual([false])
   // The same for one that comes back.
@@ -96,7 +114,10 @@ test('fish shrink at 13 and grow back at 8, whatever those that left looked like
 
 test('a stuck fish is not drawn again when the crowd grows', () => {
   const size = tankSize(60)
-  const tank = settle(swim(12).map((fish, i) => (i ? fish : ask(fish, 'Bash', { command: 'x' }))), 50)
+  const tank = settle(
+    swim(12).map((fish, i) => (i ? fish : ask(fish, 'Bash', { command: 'x' }))),
+    50,
+  )
   const crowd = settle(start(tank, { id: 'new', name: 'New', isChild: false, startedAt: 60 }, 60), 60)
   expect(crowd[1]?.isSmall).toBe(true)
   expect(fishLayer(crowd[0]!, size)).toBe(fishLayer(tank[0]!, size))
@@ -120,16 +141,25 @@ test('a fish both waiting and circling shows as waiting', () => {
 test('one fish getting stuck leaves every other layer as it was', () => {
   const size = tankSize(80)
   const tank = swim(6)
-  const next = settle(tank.map(fish => (fish.id === 'a2' ? ask(fish, 'Bash', { command: 'x' }) : fish)), 5000)
+  const next = settle(
+    tank.map(fish => (fish.id === 'a2' ? ask(fish, 'Bash', { command: 'x' }) : fish)),
+    5000,
+  )
   tank.forEach((fish, i) => {
     expect(fishLayer(next[i]!, size) === fishLayer(fish, size)).toBe(fish.id !== 'a2')
   })
 })
 
 test('a freed spot does not move the fish that are still stuck', () => {
-  const asked = settle(swim(3).map(fish => ask(fish, 'Bash', { command: 'x' })), 10)
+  const asked = settle(
+    swim(3).map(fish => ask(fish, 'Bash', { command: 'x' })),
+    10,
+  )
   expect(asked.map(fish => fish.spot)).toEqual([0, 1, 2])
-  const freed = settle(asked.map(fish => (fish.id === 'a0' ? { ...fish, open: [] } : fish)), 20)
+  const freed = settle(
+    asked.map(fish => (fish.id === 'a0' ? { ...fish, open: [] } : fish)),
+    20,
+  )
   expect(freed.slice(1)).toEqual(asked.slice(1))
 })
 
@@ -196,7 +226,10 @@ test('a rising bubble stays put while its fish is hooked and freed', () => {
 
 test('in a tank of 30 every stuck fish is named, and only those', () => {
   const size = tankSize(60)
-  const tank = settle(swim(30).map((fish, i) => (i % 5 ? fish : ask(fish, 'Bash', { command: 'git push' }))), 100)
+  const tank = settle(
+    swim(30).map((fish, i) => (i % 5 ? fish : ask(fish, 'Bash', { command: 'git push' }))),
+    100,
+  )
   const places = new Set<string>()
   for (const fish of tank) {
     const layer = fishLayer(fish, size)

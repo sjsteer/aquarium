@@ -87,8 +87,7 @@ const lowestFree = (taken: number[]) => {
 }
 
 const modeOf = (fish: Fish): Mode =>
-  fish.end?.how ??
-  (fish.open.some(step => step.isWaiting) ? 'waiting' : circling(fish.done) ? 'circling' : 'working')
+  fish.end?.how ?? (fish.open.some(step => step.isWaiting) ? 'waiting' : circling(fish.done) ? 'circling' : 'working')
 
 /**
  * Run after every change: gives each fish its mode, sign, size and spot. A fish whose
@@ -143,7 +142,10 @@ export function start(tank: Fish[], one: Start, now: number): Fish[] {
   const stance = { mode: 'working', since: now, spot: 0 } as const
   const lane = lowestFree(tank.map(fish => fish.lane))
   const name = firstLine(one.name)
-  return [...tank, { ...one, ...stance, name, was: stance, lane, sign: '', isSmall: false, open: [], done: [], bubbles: [] }]
+  return [
+    ...tank,
+    { ...one, ...stance, name, was: stance, lane, sign: '', isSmall: false, open: [], done: [], bubbles: [] },
+  ]
 }
 
 export function step(fish: Fish, id: string, tool: string, input: unknown, now: number): Fish {
@@ -201,5 +203,4 @@ export function finish(fish: Fish, how: End, report: string, now: number): Fish 
   return { ...fish, end: { how, at: now }, open: [], bubbles: bubble(fish, said, now) }
 }
 
-export const prune = (tank: Fish[], now: number) =>
-  tank.filter(fish => !fish.end || now - fish.end.at < ROW_STAYS_MS)
+export const prune = (tank: Fish[], now: number) => tank.filter(fish => !fish.end || now - fish.end.at < ROW_STAYS_MS)

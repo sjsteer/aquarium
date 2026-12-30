@@ -17,7 +17,13 @@ const PANE = {
 } as const
 
 const AGENT = { id: 'a1', description: 'Build login form', type: 'general-purpose' }
-type Agent = typeof AGENT & { status?: string; teammateId?: string; taskStatus: string; startTime: number; parentId?: string }
+type Agent = typeof AGENT & {
+  status?: string
+  teammateId?: string
+  taskStatus: string
+  startTime: number
+  parentId?: string
+}
 
 /** Stands for the engine: `answer` is what a tool does once it is allowed. */
 function engine(on: On, agents: Agent[] = []) {
@@ -72,7 +78,12 @@ test('a subagent from start to finish', async ($, on) => {
   expect(await rows($)).toEqual(['Working: Build login form. npm test'])
 
   const tool_response = { stdout: 'one\n12 passed\n', stderr: '' }
-  await $.classic.PostToolUse({ ...base, tool_use_id: 'x', tool_input: { command: 'npm test' }, tool_response } as never)
+  await $.classic.PostToolUse({
+    ...base,
+    tool_use_id: 'x',
+    tool_input: { command: 'npm test' },
+    tool_response,
+  } as never)
   expect(await rows($)).toEqual(['Working: Build login form. 12 passed'])
 
   await complete($, 'answer', '## The form is built\n\nDetails.')
@@ -144,7 +155,10 @@ test('three failures make it dizzy, a pass frees it, a stop says so', async ($, 
 })
 
 test('one already running gets a fish, and a resumed one keeps its own', async ($, on) => {
-  engine(on, [{ ...AGENT, taskStatus: 'running', startTime: 1 }, { ...AGENT, id: 'old', taskStatus: 'completed', startTime: 1 }])
+  engine(on, [
+    { ...AGENT, taskStatus: 'running', startTime: 1 },
+    { ...AGENT, id: 'old', taskStatus: 'completed', startTime: 1 },
+  ])
   await begin($)
   expect(await rows($)).toEqual(['Working: Build login form. '])
   await complete($, 'answer', 'Done')
@@ -173,14 +187,29 @@ test('one that just finished stays so while the list still has it running', asyn
 
 test('a burst from 30 subagents loses nothing', async ($, on) => {
   const ids = Array.from({ length: 30 }, (_, i) => `b${i}`)
-  engine(on, ids.map(id => ({ ...AGENT, id, taskStatus: 'running', startTime: 1 })))
+  engine(
+    on,
+    ids.map(id => ({ ...AGENT, id, taskStatus: 'running', startTime: 1 })),
+  )
   await begin($)
   const tool_response = { stdout: 'ok' }
   await Promise.all(
     ids.flatMap(agent_id => [
-      $.classic.PostToolUse({ ...base, agent_id, tool_use_id: '1', tool_input: { command: 'a' }, tool_response } as never),
+      $.classic.PostToolUse({
+        ...base,
+        agent_id,
+        tool_use_id: '1',
+        tool_input: { command: 'a' },
+        tool_response,
+      } as never),
       $.classic.PermissionRequest({ ...base, agent_id, tool_input: push } as never),
-      $.classic.PostToolUse({ ...base, agent_id, tool_use_id: '2', tool_input: { command: 'b' }, tool_response } as never),
+      $.classic.PostToolUse({
+        ...base,
+        agent_id,
+        tool_use_id: '2',
+        tool_input: { command: 'b' },
+        tool_response,
+      } as never),
     ]),
   )
   expect((await rows($)).filter(row => row.startsWith('Waiting on you')).length).toBe(30)
@@ -259,7 +288,9 @@ test('one that starts does not end another that the list wrongly calls completed
 })
 
 test('a teammate in a terminal of its own gets no fish', async ($, on) => {
-  engine(on, [{ ...AGENT, id: 'scout@team', teammateId: 'scout@team', status: 'running', taskStatus: 'running', startTime: 1 }])
+  engine(on, [
+    { ...AGENT, id: 'scout@team', teammateId: 'scout@team', status: 'running', taskStatus: 'running', startTime: 1 },
+  ])
   await begin($)
   expect(await rows($)).toEqual([])
 })

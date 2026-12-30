@@ -177,6 +177,8 @@ export const register: Register = on => {
   })
 
   on('turn.complete', async ($, e, next) => {
+    // Should its spawn settle only now, it gets no fish that nothing would end.
+    if (e.agentId) heard.delete(e.agentId)
     const how = e.reason === 'answer' ? 'finished' : e.reason === 'aborted' ? 'stopped' : 'crashed'
     await change($, e.agentId, (fish, now) => finish(fish, how, how === 'finished' ? e.answer : '', now))
 

@@ -201,6 +201,17 @@ test('the same with the turn heard first', async ($, on) => {
   expect(await rows($)).toEqual(['Working: Build login form. '])
 })
 
+test('one that ends before its spawn settles leaves no fish behind', async ($, on) => {
+  engine(on)
+  await begin($)
+  await firstTurn($)
+  await complete($, 'answer', 'Done')
+  await spawnOnly($)
+  expect(await rows($)).toEqual([])
+  await $.turn.start({ agentId: AGENT.id, turnId: 'u', text: 'More' })
+  expect(await rows($)).toEqual(['Working: Build login form. '])
+})
+
 test('a teammate in a terminal of its own gets no fish', async ($, on) => {
   engine(on, [{ ...AGENT, id: 'scout@team', teammateId: 'scout@team', status: 'running', taskStatus: 'running', startTime: 1 }])
   await begin($)

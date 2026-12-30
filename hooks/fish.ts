@@ -40,9 +40,10 @@ export function describe(tool: string, input: unknown) {
   const [verb, argument] = VERBS[tool] ?? ['use', '']
   // What matters is the first command that runs, not a comment or a `cd` before it.
   const said = String(args[argument] ?? '')
-  const main = tool === 'Bash' ? said.replace(/^(\s*#.*\n|\s*cd [^\n;&|$`]+(&&|;|\n))+/, '') : said
-  let thing = firstLine(main) || firstLine(said) || tool.replace(/^mcp__(.+?)__/, '$1 ')
+  const main = tool === 'Bash' ? said.replace(/^(\s*#.*\n|\s*cd [^\n;&|$`]+(&&|;|\n)|\s*\\\n)+/, '') : said
+  let thing = firstLine(main) || firstLine(said) || tool.replace(/^mcp__(.+?)__(.+)/, '$2 ($1)')
   if (argument.endsWith('_path')) thing = thing.split('/').at(-1) || thing
+  if (argument === 'url') thing = thing.replace(/^https?:\/\/(www\.)?/, '')
   thing = cut(thing, 300)
 
   return {

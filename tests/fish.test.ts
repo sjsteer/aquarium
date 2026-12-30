@@ -58,6 +58,7 @@ group('going in circles', () => {
     expect(describe('Bash', { command: 'cd "/Users/me/My App" && npm test' }).what).toBe('npm test')
     expect(describe('Bash', { command: '# Test\ncd /a; cd b\nnpm test' }).what).toBe('npm test')
     expect(describe('Bash', { command: 'cd "$DIR" && npm test' }).what).toBe('cd "$DIR" && npm test')
+    expect(describe('Bash', { command: 'cd /a && \\\n  npm test' }).what).toBe('npm test')
     for (const command of ['# only this', 'cd /only/this', 'cd /only/this\n']) {
       expect(describe('Bash', { command }).what).toBe(command.trim())
     }
@@ -99,6 +100,11 @@ test('a stuck fish is not drawn again when the crowd grows', () => {
   const crowd = settle(start(tank, { id: 'new', name: 'New', isChild: false, startedAt: 60 }, 60), 60)
   expect(crowd[1]?.isSmall).toBe(true)
   expect(fishLayer(crowd[0]!, size)).toBe(fishLayer(tank[0]!, size))
+})
+
+test('a sign begins with what tells one request from another', () => {
+  expect(describe('WebFetch', { url: 'https://www.example.com/docs' }).want).toBe('wants to fetch `example.com/docs`')
+  expect(describe('mcp__plugin_github__create_issue', {}).want).toBe('wants to use `create_issue (plugin_github)`')
 })
 
 test('a fish both waiting and circling shows as waiting', () => {

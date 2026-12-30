@@ -41,7 +41,10 @@ function changeTank($: EngineInterface, fn: (list: Fish[], now: number) => Fish[
 
 /** Changes one fish. The main loop and agents with no fish are ignored. */
 async function change($: EngineInterface, id: string | undefined, fn: (fish: Fish, now: number) => Fish) {
-  if (!id || !(await read($, tank)).some(fish => fish.id === id)) return
+  if (!id) return
+  // Its fish may still be waiting in line.
+  await last
+  if (!(await read($, tank)).some(fish => fish.id === id)) return
   await changeTank($, (list, now) => list.map(fish => (fish.id === id ? fn(fish, now) : fish)))
 }
 

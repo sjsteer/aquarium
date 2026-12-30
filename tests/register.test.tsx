@@ -123,7 +123,7 @@ test('a request for any other tool outlasts parallel steps and ends with its bat
   const fetch = { tool_name: 'WebFetch', tool_input: { url: 'https://a.test' } }
   await $.classic.PermissionRequest({ ...base, ...fetch } as never)
   await $.tool.check({ tool: 'Read', input: { file_path: '/a' }, agentId: AGENT.id, tool_use_id: 'r' } as never)
-  expect(await rows($)).toEqual(['Waiting on you: Build login form. wants to fetch `https://a.test`'])
+  expect(await rows($)).toEqual(['Waiting on you: Build login form. wants to fetch `a.test`'])
   await $.classic.PostToolBatch({ agent_id: AGENT.id, tool_calls: [] } as never)
   expect((await rows($))[0]?.startsWith('Working')).toBe(true)
 })
@@ -225,6 +225,24 @@ test('one that ends before its spawn settles leaves no fish behind', async ($, o
   expect(await rows($)).toEqual([])
   await $.turn.start({ agentId: AGENT.id, turnId: 'u', text: 'More' })
   expect(await rows($)).toEqual(['Working: Build login form. '])
+})
+
+test('one that ends while its fish is still being added is not left working', async ($, on) => {
+  engine(on)
+  let ended: Promise<unknown> | undefined
+  on('state.set', async (beneath, e, next) => {
+    if (!ended && JSON.stringify(e).includes(AGENT.description)) {
+      ended = complete($, 'error')
+      // Time for that end to look for its fish, before the write that adds it lands.
+      for (let i = 0; i < 20; i++) await beneath.clock.now()
+    }
+    return next(e)
+  })
+  await begin($)
+  await firstTurn($)
+  await spawnOnly($)
+  await ended
+  expect(await rows($)).toEqual(['Crashed: Build login form. '])
 })
 
 test('a teammate in a terminal of its own gets no fish', async ($, on) => {

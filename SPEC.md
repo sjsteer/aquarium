@@ -127,7 +127,7 @@ It is a Claude Code mod: a small add-on that listens to session events and draws
 
 | Need | Event |
 |---|---|
-| Start, name and parent | `agent.spawn`; `turn.start` when one is resumed |
+| Start, name and parent | `agent.spawn` for the name and parent; the fish appears at its first `turn.start`, and comes back at a later one |
 | Step starts | `tool.check` (`classic.PreToolUse` has no agent id) |
 | Results | `classic.PostToolUse`, `classic.PostToolUseFailure` |
 | Waiting on the user | `classic.PermissionRequest`, matched to its step by tool and input |

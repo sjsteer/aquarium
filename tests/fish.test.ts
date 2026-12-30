@@ -83,6 +83,14 @@ test('fish shrink at 13 and grow back at 8, whatever those that left looked like
   expect(sizes(add(end(crowd, 8), 'a12'))).toEqual([false])
 })
 
+test('a stuck fish is not drawn again when the crowd grows', () => {
+  const size = tankSize(60)
+  const tank = settle(swim(12).map((fish, i) => (i ? fish : ask(fish, 'Bash', { command: 'x' }))), 50)
+  const crowd = settle(start(tank, { id: 'new', name: 'New', isChild: false, startedAt: 60 }, 60), 60)
+  expect(crowd[1]?.isSmall).toBe(true)
+  expect(fishLayer(crowd[0]!, size)).toBe(fishLayer(tank[0]!, size))
+})
+
 test('a fish both waiting and circling shows as waiting', () => {
   let fish = swim(1)[0]!
   for (let i = 0; i < 3; i++) fish = run(fish, 'npm test', true)

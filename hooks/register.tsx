@@ -45,12 +45,13 @@ async function change($: EngineInterface, id: string | undefined, fn: (fish: Fis
 async function catchUp($: EngineInterface, awake?: string) {
   const agents = await $.agent.list()
   await changeTank($, (list, now) => {
-    for (const { id, description, type, parentId, startTime, status, taskStatus } of agents) {
+    for (const { id, teammateId, description, type, parentId, startTime, status, taskStatus } of agents) {
       const isAwake = id === awake
       const how = !isAwake && ({ completed: 'finished', failed: 'crashed', killed: 'stopped' } as Record<string, End>)[taskStatus]
       if (how) list = list.map(fish => (fish.id === id ? finish(fish, how, '', now) : fish))
-      // A teammate between turns is `idle`: it gets its fish when it wakes.
-      else if (!list.some(fish => fish.id === id) && (isAwake || status !== 'idle')) {
+      // A teammate between turns is `idle`, and one in a terminal of its own goes by its
+      // address and is never heard: neither gets a fish unless it wakes here.
+      else if (!list.some(fish => fish.id === id) && (isAwake || (status !== 'idle' && id !== teammateId))) {
         list = start(list, { id, name: description || type, isChild: !!parentId, startedAt: isAwake ? now : startTime }, now)
       }
     }
@@ -72,9 +73,10 @@ function duration(ms: number) {
 }
 
 export const register: Register = on => {
-  // A workflow's agent may run on another machine, where nothing tells when it
-  // ends. So it gets a fish only once its own loop is heard, in either order.
-  const unheard = new Map<string, string>()
+  // An agent may run on another machine or in a terminal of its own, where nothing
+  // tells when it ends. So it gets a fish only once its loop is heard here: its
+  // spawn, which has its name, and its first turn come in either order.
+  const unheard = new Map<string, { name: string; isChild: boolean }>()
   const heard = new Set<string>()
 
   on('session.start', async ($, e, next) => {
@@ -98,11 +100,9 @@ export const register: Register = on => {
   on('agent.spawn', async ($, e, next) => {
     const spawned = await next(e)
     const id = spawned.agentId
-    const name = e.description || e.subagentType
-    if (id && e.workflow && !heard.has(id)) unheard.set(id, name)
-    else if (id) {
-      await changeTank($, (list, now) => start(list, { id, name, isChild: !!e.parentAgentId, startedAt: now }, now))
-    }
+    const who = { name: e.description || e.subagentType, isChild: !!e.parentAgentId }
+    if (id && !heard.has(id)) unheard.set(id, who)
+    else if (id) await changeTank($, (list, now) => start(list, { id, ...who, startedAt: now }, now))
 
     return spawned
   })
@@ -111,8 +111,8 @@ export const register: Register = on => {
     const id = e.agentId
     if (id) {
       heard.add(id)
-      const name = (await read($, tank)).find(fish => fish.id === id)?.name ?? unheard.get(id)
-      if (name) await changeTank($, (list, now) => start(list, { id, name, isChild: false, startedAt: now }, now))
+      const { name, isChild } = (await read($, tank)).find(fish => fish.id === id) ?? unheard.get(id) ?? {}
+      if (name) await changeTank($, (list, now) => start(list, { id, name, isChild: !!isChild, startedAt: now }, now))
       else await catchUp($, id)
     }
 

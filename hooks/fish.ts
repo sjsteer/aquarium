@@ -100,7 +100,11 @@ export function settle(tank: Fish[], now: number): Fish[] {
     const sign = signOf(fish, mode)
     // One that is leaving keeps its size: drawn again, it would leave a second time.
     const size = fish.end ? fish.isSmall : isSmall
-    if (!moves(fish) && fish.isSmall === size && fish.sign === sign) return fish
+    if (!moves(fish) && fish.sign === sign) {
+      if (fish.isSmall === size) return fish
+      // A stuck fish looks the same in any crowd, so it is not drawn again.
+      if (sign) return { ...fish, isSmall: size }
+    }
     const spot = moves(fish) ? lowestFree(taken.filter(one => one.mode === mode).map(one => one.spot)) : fish.spot
     taken.push({ mode, spot })
     const was = { mode: fish.mode, since: fish.since, spot: fish.spot }

@@ -370,18 +370,22 @@ test('the terminal tank swims, holds still on request, and gives way to the rows
   expect((await ui.findAll({ type: 'Text', text: /^><\(\(\(o>$/, in: 'tank' })).length).toBe(1)
   expect((await ui.findAll({ type: 'Text', text: /^wants to run `git push`$/, in: 'tank' })).length).toBe(1)
 
-  const swims = /^><\(\(\('>$/
+  const swims = /^<'\)\)\)><$/
   const [before] = await lefts(swims)
   await ui.advance(1000)
   const [after] = await lefts(swims)
-  expect(after).toBe(Number(before) + 5)
+  expect(after).toBe(Number(before) - 5)
   await ui.setMotionReduced(true)
   await ui.advance(1000)
   expect(await lefts(swims)).toEqual([after])
   await ui.unmount()
 
-  const small = { ...PANE, props: { ...PANE.props, scroll: { offset: 0, bodyRows: 10 } } }
-  const rowsOnly = await $.ui.mount({ ...small, surface: 'terminal' })
+  const low = (bodyRows: number) =>
+    $.ui.mount({ ...PANE, props: { ...PANE.props, scroll: { offset: 0, bodyRows } }, surface: 'terminal' })
+  const compact = await low(11)
+  expect((await compact.find({ type: 'Box', in: 'tank' }))?.props.height).toBe(8)
+  await compact.unmount()
+  const rowsOnly = await low(10)
   expect(await rowsOnly.find({ type: 'Client' })).toBe(undefined)
   expect((await rowsOnly.findAll({ type: 'Button' })).length).toBe(2)
   await rowsOnly.unmount()

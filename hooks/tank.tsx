@@ -71,14 +71,15 @@ export default function Tank({ fish, columns, rows }: TankProps, surface: Client
   function swimmer(one: TextFish) {
     const body = bodyOf(one, "'", false)
     const span = Math.max(1, columns - body.length)
-    // A share of the lap, whatever its length: 0.414 keeps those in one row from covering each other.
-    const step = (tick + Math.floor(((one.lane * 0.414) % 1) * 2 * span)) % (2 * span)
+    // A share of the lap, whatever its length: 0.58 keeps those in one row from covering each other.
+    const step = (tick + Math.floor(((one.lane * 0.58) % 1) * 2 * span)) % (2 * span)
     const isLeft = step >= span
     const left = isLeft ? 2 * span - step : step
-    // Below the stuck: two rows for a fish and its name, one for a small fish.
+    // Below the stuck, if any: two rows for a fish and its name, one for a small fish.
+    const highest = shown.length ? STUCK_ROWS : 1
     const height = one.isSmall ? 1 : 2
-    const count = Math.floor((rows - 1 - STUCK_ROWS) / height)
-    const top = STUCK_ROWS + (one.lane % count) * height
+    const count = Math.floor((rows - 1 - highest) / height)
+    const top = highest + (one.lane % count) * height
     const isLeaving = one.mode !== 'working'
     const drawn = [at(left, top, bodyOf(one, isLeaving ? '-' : "'", isLeft), one.color)]
     if (one.isSmall || isLeaving) return drawn

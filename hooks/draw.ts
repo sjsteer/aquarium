@@ -103,6 +103,8 @@ const SPECIES: Species[] = [
     marks: (x, y) => (x + y * 2) % 7 === 0 && x < 27,
   },
 ]
+/** One flat color a fish, for the terminal's tank. */
+export const FISH_COLORS = SPECIES.map(({ body }) => body[3])
 
 const SPRITE = { columns: 38, rows: 24, pixel: 1.4, middle: 12 }
 const BAYER = [0, 0.5, 0.75, 0.25]

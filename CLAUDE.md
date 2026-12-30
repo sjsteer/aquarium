@@ -10,6 +10,7 @@ Aquarium is a Claude Code mod (a plugin of function hooks): a pane in the deskto
 claude plugin test .              # all tests, under a second
 claude plugin validate .          # what the engine would refuse; the warning about a missing icon is known
 npx -y -p typescript tsc -p .     # type check
+npx -y prettier@3.10.3 --write .  # format
 ```
 
 - There is no build step and no `package.json`.

@@ -75,6 +75,10 @@ What a subagent writes between steps isn't shown in the first version. **(call)*
 
 There is one row per subagent, with its state, name and latest activity. Stuck ones come first. Clicking a row opens its last 12 bubbles in full and how long it has been running. A finished subagent's row stays for one minute. **(call)**
 
+### Status line
+
+While any subagent is stuck, the status line counts them, even with the pane closed: "1 waiting on you · 2 going in circles". It is cleared when none are.
+
 ### Notification
 
 Claude Code already notifies the user when a subagent asks for permission, so the tank sends nothing itself. The user answers in the chat as usual.

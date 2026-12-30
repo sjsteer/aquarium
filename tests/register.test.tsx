@@ -25,11 +25,15 @@ type Agent = typeof AGENT & {
   parentId?: string
 }
 
-/** Stands for the engine: `answer` is what a tool does once it is allowed. */
-function engine(on: On, agents: Agent[] = []) {
+/** Stands for the engine: `said` collects each status line it is given. */
+function engine(on: On, agents: Agent[] = [], said: (string | undefined)[] = []) {
   const clock = mock.clock(on, { now: 1_000_000 })
   on('command.register', () => ({ value: { command: 'aquarium' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.status', (_, e) => {
+    said.push(e.text)
+    return { value: undefined }
+  })
   on('agent.list', () => ({ value: agents as never }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
@@ -152,6 +156,29 @@ test('three failures make it dizzy, a pass frees it, a stop says so', async ($, 
   expect(await rows($)).toEqual(['Working: Build login form. ok'])
   await complete($, 'aborted')
   expect(await rows($)).toEqual(['Stopped: Build login form. ok'])
+})
+
+test('the status line counts the stuck, is set only when it changes, and clears', async ($, on) => {
+  const said: (string | undefined)[] = []
+  const running = { ...AGENT, taskStatus: 'running', startTime: 1 }
+  const clock = engine(on, [running, { ...running, id: 'b' }], said)
+  await begin($)
+  // Clears what a reload may have left.
+  expect(said.splice(0)).toEqual([undefined])
+
+  await $.classic.PermissionRequest({ ...base, tool_input: push } as never)
+  for (const tool_use_id of ['1', '2', '3', '4']) {
+    const failed = { ...base, agent_id: 'b', tool_use_id, tool_input: { command: 'npm test' }, error: 'Exit code 1' }
+    await $.classic.PostToolUseFailure(failed as never)
+  }
+  await clock.advance(10_000)
+  expect(said.splice(0)).toEqual(['1 waiting on you', '1 waiting on you · 1 going in circles'])
+
+  await complete($, 'aborted')
+  await $.turn.complete({ agentId: 'b', turnId: 't', reason: 'error', answer: '', isAborted: false, durationMs: 1 })
+  await clock.advance(70_000)
+  expect(await rows($)).toEqual([])
+  expect(said).toEqual(['1 going in circles', undefined])
 })
 
 test('one already running gets a fish, and a resumed one keeps its own', async ($, on) => {

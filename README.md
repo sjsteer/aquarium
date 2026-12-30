@@ -1,13 +1,22 @@
+![Aquarium: every subagent is a fish, and a stuck one gets a sign](.docs/images/banner.png)
+
 # Aquarium
 
 A pane for the Claude Code desktop app where every subagent is a fish, and a stuck one is impossible to miss.
 
-- **Waiting on you:** the fish hangs on a hook, with a sign such as "wants to run `git push`".
-- **Going in circles:** it spins, with a sign such as "`npm test` failed ×4".
-- **Working:** it swims, and its steps and results rise as bubbles.
-- **Rows below the tank:** one per subagent, stuck ones first. Click one for its last 12 bubbles.
-
 It only watches. You answer permission requests in the chat as usual.
+
+## What the fish tell you
+
+| Subagent             | In the tank                                                                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Waiting on you**   | <img src=".docs/images/waiting.gif" width="480" alt="An orange fish swinging on a hook, with an amber sign: Fix login test wants to run git push">      |
+| **Going in circles** | <img src=".docs/images/circling.gif" width="480" alt="An orange fish spinning under small stars, with a pink sign: Fix login test, npm test failed ×4"> |
+| **Working**          | <img src=".docs/images/working.gif" width="480" alt="An orange fish swimming past, while two bubbles rise from it: npm test, and 42 tests passed">      |
+| **Finished**         | <img src=".docs/images/finished.gif" width="480" alt="An orange fish swimming off and fading, while a last bubble rises: Login test fixed">             |
+
+- **Size:** a subagent started by another subagent is a smaller fish. In a crowd, all working fish shrink and lose their names, but stuck ones keep their signs.
+- **Rows below the tank:** one per subagent, stuck ones first. Click one for its last 12 bubbles. The row of a subagent that ended says whether it finished, was stopped or crashed, and stays for a minute.
 
 ## Install
 

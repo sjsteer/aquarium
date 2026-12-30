@@ -38,10 +38,12 @@ export function describe(tool: string, input: unknown) {
   const [verb, argument] = VERBS[tool] ?? ['use', '']
   let thing = firstLine(String(args[argument] ?? '')) || tool.replace(/^mcp__(.+?)__/, '$1 ')
   if (argument.endsWith('_path')) thing = thing.split('/').at(-1) || thing
+  thing = cut(thing, 300)
 
   return {
     // Claude words a command's description anew on each try, so only the command counts.
-    key: `${tool} ${JSON.stringify(tool === 'Bash' ? args.command : args)}`,
+    // Hashed, as the input may be a whole file and the session's state has a size limit.
+    key: `${tool} ${hash(JSON.stringify(tool === 'Bash' ? args.command : args) ?? '')}`,
     what: tool === 'Bash' ? thing : `${verb} ${thing}`,
     want: `wants to ${verb} \`${thing}\``,
   }
@@ -86,20 +88,22 @@ const modeOf = (fish: Fish): Mode =>
  * stance did not change keeps every value it is drawn from, so its layer stays put.
  */
 export function settle(tank: Fish[], now: number): Fish[] {
-  const live = tank.filter(fish => !fish.end).length
+  const live = tank.filter(fish => !fish.end)
   // Two limits, so that one fish coming and going does not resize the tank each time.
-  const isSmall = live > (tank.some(fish => fish.isSmall) ? 8 : 12)
+  const isSmall = live.length > (live.some(fish => fish.isSmall) ? 8 : 12)
   const moves = (fish: Fish) => modeOf(fish) !== fish.mode
   const taken = tank.filter(fish => !moves(fish)).map(fish => ({ mode: fish.mode, spot: fish.spot }))
 
   return tank.map(fish => {
     const mode = modeOf(fish)
     const sign = signOf(fish, mode)
-    if (!moves(fish) && fish.isSmall === isSmall && fish.sign === sign) return fish
+    // One that is leaving keeps its size: drawn again, it would leave a second time.
+    const size = fish.end ? fish.isSmall : isSmall
+    if (!moves(fish) && fish.isSmall === size && fish.sign === sign) return fish
     const spot = moves(fish) ? lowestFree(taken.filter(one => one.mode === mode).map(one => one.spot)) : fish.spot
     taken.push({ mode, spot })
     const was = { mode: fish.mode, since: fish.since, spot: fish.spot }
-    return { ...fish, isSmall, sign, mode, spot, was, since: now }
+    return { ...fish, isSmall: size, sign, mode, spot, was, since: now }
   })
 }
 
@@ -168,7 +172,7 @@ export function finishStep(fish: Fish, { id, tool, input, isFailed, output }: Re
   }
 }
 
-/** Tells outputs apart without keeping them in the session's state. */
+/** Tells long texts apart without keeping them in the session's state. */
 function hash(text: string) {
   let h = 5381
   for (let i = 0; i < text.length; i++) h = (h * 33 + text.charCodeAt(i)) | 0

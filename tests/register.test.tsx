@@ -17,7 +17,7 @@ const PANE = {
 } as const
 
 const AGENT = { id: 'a1', description: 'Build login form', type: 'general-purpose' }
-type Agent = typeof AGENT & { taskStatus: string; startTime: number; parentId?: string }
+type Agent = typeof AGENT & { status?: string; taskStatus: string; startTime: number; parentId?: string }
 
 /** Stands for the engine: `answer` is what a tool does once it is allowed. */
 function engine(on: On, agents: Agent[] = []) {
@@ -145,6 +145,25 @@ test('one already running gets a fish, and a resumed one keeps its own', async (
   await complete($, 'answer', 'Done')
   await $.turn.start({ agentId: AGENT.id, turnId: 'u', text: 'More' })
   expect(await rows($)).toEqual(['Working: Build login form. Done'])
+})
+
+test('an idle teammate, and one resumed after its row is gone, get a fish as they wake', async ($, on) => {
+  const old = { ...AGENT, id: 'old', description: 'Old task', taskStatus: 'completed', startTime: 1 }
+  engine(on, [{ ...AGENT, status: 'idle', taskStatus: 'running', startTime: 1 }, old])
+  await begin($)
+  expect(await rows($)).toEqual([])
+  await $.turn.start({ agentId: AGENT.id, turnId: 'u', text: 'Wake up' })
+  expect(await rows($)).toEqual(['Working: Build login form. '])
+  await $.turn.start({ agentId: 'old', turnId: 'v', text: 'More' })
+  expect((await rows($)).length).toBe(2)
+})
+
+test('one that just finished stays so while the list still has it running', async ($, on) => {
+  engine(on, [{ ...AGENT, taskStatus: 'running', startTime: 1 }])
+  await begin($)
+  await complete($, 'answer', 'Done')
+  await $.turn.start({ agentId: 'other', turnId: 'o', text: '' })
+  expect(await rows($)).toEqual(['Finished: Build login form. Done'])
 })
 
 test('the main loop, unknown agents and the handback draw nothing', async ($, on) => {

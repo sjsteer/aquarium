@@ -24,7 +24,8 @@ const STATES = {
   stopped: { label: '■ Stopped', color: undefined },
   crashed: { label: '✕ Crashed', color: undefined },
 } as const
-const ORDER = ['waiting', 'circling', 'working', 'finished', 'stopped', 'crashed']
+// The rows' order too: stuck ones first.
+const ORDER = Object.keys(STATES)
 
 async function changeTank($: EngineInterface, fn: (list: Fish[], now: number) => Fish[]) {
   const now = await $.clock.now()
@@ -37,15 +38,20 @@ async function change($: EngineInterface, id: string | undefined, fn: (fish: Fis
   await changeTank($, (list, now) => list.map(fish => (fish.id === id ? fn(fish, now) : fish)))
 }
 
-/** Adds every running subagent that has no fish yet, and ends those that died unheard. */
-async function catchUp($: EngineInterface) {
+/**
+ * Adds every running subagent that has no fish yet, and ends those that died unheard.
+ * `awake` has just begun a turn, whatever the list still says of it.
+ */
+async function catchUp($: EngineInterface, awake?: string) {
   const agents = await $.agent.list()
   await changeTank($, (list, now) => {
-    for (const { id, description, type, parentId, startTime, taskStatus } of agents) {
-      const how = ({ completed: 'finished', failed: 'crashed', killed: 'stopped' } as Record<string, End>)[taskStatus]
+    for (const { id, description, type, parentId, startTime, status, taskStatus } of agents) {
+      const isAwake = id === awake
+      const how = !isAwake && ({ completed: 'finished', failed: 'crashed', killed: 'stopped' } as Record<string, End>)[taskStatus]
       if (how) list = list.map(fish => (fish.id === id ? finish(fish, how, '', now) : fish))
-      else if (!list.some(fish => fish.id === id)) {
-        list = start(list, { id, name: description || type, isChild: !!parentId, startedAt: startTime }, now)
+      // A teammate between turns is `idle`: it gets its fish when it wakes.
+      else if (!list.some(fish => fish.id === id) && (isAwake || status !== 'idle')) {
+        list = start(list, { id, name: description || type, isChild: !!parentId, startedAt: isAwake ? now : startTime }, now)
       }
     }
     return list
@@ -107,7 +113,7 @@ export const register: Register = on => {
       heard.add(id)
       const name = (await read($, tank)).find(fish => fish.id === id)?.name ?? unheard.get(id)
       if (name) await changeTank($, (list, now) => start(list, { id, name, isChild: false, startedAt: now }, now))
-      else await catchUp($)
+      else await catchUp($, id)
     }
 
     return next(e)

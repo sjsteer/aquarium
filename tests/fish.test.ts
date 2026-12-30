@@ -1,7 +1,7 @@
 import { describe as group, expect, test } from 'claude-code/testing'
 
 import { background, bubbleLayer, bubblesShown, emptySign, fishLayer, tankSize } from '../hooks/draw'
-import { allow, ask, circling, describe, finishStep, settle, start, step } from '../hooks/fish'
+import { allow, ask, circling, describe, finish, finishStep, settle, start, step } from '../hooks/fish'
 import type { Fish } from '../types'
 
 const swim = (count: number) => {
@@ -52,6 +52,22 @@ group('going in circles', () => {
   test('a command is the same step whatever its description says', () => {
     expect(describe('Bash', { command: 'ls', description: 'List' }).key).toBe(describe('Bash', { command: 'ls' }).key)
   })
+})
+
+test('a step does not keep the file it writes', () => {
+  const input = { file_path: '/x/big.ts', content: 'x'.repeat(100_000) }
+  const fish = finishStep(swim(1)[0]!, { id: 'x', tool: 'Write', input, isFailed: false, output: input.content }, 0)
+  const command = 'y'.repeat(100_000)
+  const asked = ask(step(fish, 's', 'Bash', { command }, 0), 'Bash', { command })
+  expect(JSON.stringify(settle([asked], 0)).length < 5000).toBe(true)
+})
+
+test('a fish that is leaving is not drawn again when the crowd thins', () => {
+  const crowd = swim(13)
+  const left = settle(crowd.map((fish, i) => (i ? fish : finish(fish, 'finished', '', 50))), 50)
+  const thin = settle(left.map((fish, i) => (i > 7 ? finish(fish, 'finished', '', 60) : fish)), 60)
+  expect([left[0]?.isSmall, thin[1]?.isSmall]).toEqual([true, false])
+  expect(thin[0]).toEqual(left[0])
 })
 
 test('a fish both waiting and circling shows as waiting', () => {

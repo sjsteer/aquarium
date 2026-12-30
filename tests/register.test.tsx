@@ -397,3 +397,17 @@ test('an empty terminal tank is drawn beside the chat, not above the prompt', as
     await ui.unmount()
   }
 })
+
+test('no two fish of a terminal tank swim in the same place', async ($, on) => {
+  const running = { ...AGENT, taskStatus: 'running', startTime: 1 }
+  engine(
+    on,
+    Array.from({ length: 16 }, (_, i) => ({ ...running, id: `f${i}` })),
+  )
+  await begin($)
+  const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 71 }, surface: 'terminal' })
+  const fish = (await ui.findAll({ type: 'Box', in: 'tank' })).filter(one => /^(><>|<><)$/.test(one.text))
+  expect(fish.length).toBe(16)
+  expect(new Set(fish.map(({ props }) => `${props.left} ${props.top}`)).size).toBe(16)
+  await ui.unmount()
+})

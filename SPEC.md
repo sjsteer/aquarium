@@ -82,6 +82,7 @@ The terminal can't draw SVG, so it has a simpler tank of characters, with the sa
 - Bubbles are scenery only. What a subagent just did is in its row.
 - The tank takes at most half the pane's height, and gives way to the rows when that is under 8 lines.
 - Above the prompt, an empty tank is not drawn, only "No subagents running".
+- The sea behind it is painted dark, so that it reads the same in a light terminal.
 - It holds still when reduced motion is on, or when the terminal says that its window is not in front.
 
 A narrow terminal has no room for the pane until the user opens it. So while the pane is not on screen, a line above the prompt names each stuck subagent and why, three at most, then "+2 more: /aquarium". Claude Code's own permission request takes that place while it is up, so the line mostly tells of subagents going in circles.

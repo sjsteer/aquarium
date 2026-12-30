@@ -36,7 +36,7 @@ wants to run `git push`       `npm test` failed ×4
 ..,.:..,...:,...,.:..,...:,...,.:..,...:,...,.:..,...:,...,.
 ```
 
-- **Narrow terminal:** the pane opens by itself only when there is room beside the chat, from 144 columns. Until you open it with `/aquarium`, stuck subagents are named right above the prompt. While Claude Code shows a permission request, the request takes that place.
+- **Narrow terminal:** the pane opens by itself from 144 columns, beside the chat in fullscreen mode and above the prompt otherwise. In a narrower one, until you open it with `/aquarium`, stuck subagents are named right above the prompt. While Claude Code shows a permission request, the request takes that place.
 - **Short terminal:** the tank gives way to the rows.
 
 ## Install

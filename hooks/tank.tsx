@@ -50,7 +50,8 @@ export default function Tank({ fish, columns, rows }: TankProps, surface: Client
   const slotWidth = Math.floor(columns / Math.min(slots, Math.max(1, shown.length)))
 
   return (
-    <Box position="relative" overflow="hidden" width={columns} height={rows}>
+    // The sea is painted, as the colors are too light for a light terminal.
+    <Box position="relative" overflow="hidden" width={columns} height={rows} backgroundColor="#0b2a45">
       {at(0, 0, across('~~~~-~~~---~~-', Math.floor(tick / 4)), '#4aa3d8')}
       {[0.06, 0.45, 0.9].flatMap((part, plant) =>
         [0, 1, 2].map(up =>
@@ -70,7 +71,8 @@ export default function Tank({ fish, columns, rows }: TankProps, surface: Client
   function swimmer(one: TextFish) {
     const body = bodyOf(one, "'", false)
     const span = Math.max(1, columns - body.length)
-    const step = (tick + one.lane * 17) % (2 * span)
+    // A share of the lap, whatever its length: 0.414 keeps those in one row from covering each other.
+    const step = (tick + Math.floor(((one.lane * 0.414) % 1) * 2 * span)) % (2 * span)
     const isLeft = step >= span
     const left = isLeft ? 2 * span - step : step
     // Below the stuck: two rows for a fish and its name, one for a small fish.

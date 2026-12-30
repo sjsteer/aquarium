@@ -49,7 +49,7 @@ export default function Tank({ fish, columns, rows }: TankProps, surface: Client
 
   return (
     // The sea is painted, as the colors are too light for a light terminal.
-    <Box position="relative" overflow="hidden" width={columns} height={rows} backgroundColor="#0b2a45">
+    <Box position="relative" overflow="hidden" width={columns} height={rows} backgroundColor="#0b1945">
       {at(0, 0, across('~~~~-~~~---~~-', Math.floor(tick / 4)), '#4aa3d8')}
       {[0.06, 0.45, 0.9].flatMap((part, plant) =>
         [0, 1, 2].map(up =>

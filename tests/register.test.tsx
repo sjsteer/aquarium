@@ -1,0 +1,178 @@
+import { expect, mock, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
+import type { On } from 'claude-code'
+
+const PANE = {
+  plugin: 'aquarium',
+  component: 'Pane',
+  requestId: 'aquarium',
+  props: {
+    title: 'Aquarium',
+    isFocused: false,
+    bodyColumns: 60,
+    placement: 'dock',
+    scroll: { offset: 0, bodyRows: 40 },
+    view: {},
+  },
+} as const
+
+const AGENT = { id: 'a1', description: 'Build login form', type: 'general-purpose' }
+type Agent = typeof AGENT & { taskStatus: string; startTime: number; parentId?: string }
+
+/** Stands for the engine: `answer` is what a tool does once it is allowed. */
+function engine(on: On, agents: Agent[] = []) {
+  const clock = mock.clock(on, { now: 1_000_000 })
+  on('command.register', () => ({ value: { command: 'aquarium' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('agent.list', () => ({ value: agents as never }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('agent.spawn', () => ({ model: 'm', agentId: AGENT.id }))
+  on('tool.check', () => ({ decision: 'allow' }))
+  on('classic.PermissionRequest', () => ({}))
+  on('classic.PostToolUse', () => ({}))
+  on('classic.PostToolUseFailure', () => ({}))
+  on('classic.PostToolBatch', () => ({}))
+  return clock
+}
+
+const begin = ($: Engine) => $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+const spawn = ($: Engine) =>
+  $.agent.spawn({ prompt: 'Do it', description: AGENT.description, subagentType: AGENT.type } as never)
+const complete = ($: Engine, reason: 'answer' | 'aborted' | 'error', answer = '') =>
+  $.turn.complete({ agentId: AGENT.id, turnId: 't', reason, answer, isAborted: reason === 'aborted', durationMs: 1 })
+
+const base = { agent_id: AGENT.id, tool_name: 'Bash' }
+const push = { command: 'git push' }
+
+/** The pane's rows, as each one's button is announced. */
+async function rows($: Engine) {
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const labels = (await ui.findAll({ type: 'Button' })).map(one => String(one.props.label))
+  await ui.unmount()
+  return labels
+}
+
+test('a subagent from start to finish', async ($, on) => {
+  const clock = engine(on)
+  on('tool.call', () => ({ result: {} }))
+  await begin($)
+  expect(await rows($)).toEqual([])
+
+  await spawn($)
+  expect(await rows($)).toEqual(['Working: Build login form. '])
+
+  await $.tool.call({ tool: 'Bash', command: 'npm test', agentId: AGENT.id } as never)
+  expect(await rows($)).toEqual(['Working: Build login form. npm test'])
+
+  const tool_response = { stdout: 'one\n12 passed\n', stderr: '' }
+  await $.classic.PostToolUse({ ...base, tool_use_id: 'x', tool_input: { command: 'npm test' }, tool_response } as never)
+  expect(await rows($)).toEqual(['Working: Build login form. 12 passed'])
+
+  await complete($, 'answer', '## The form is built\n\nDetails.')
+  expect(await rows($)).toEqual(['Finished: Build login form. The form is built'])
+
+  await clock.advance(55_000)
+  expect((await rows($)).length).toBe(1)
+  await clock.advance(10_000)
+  expect(await rows($)).toEqual([])
+})
+
+test('waiting starts with the request, and ends when it is allowed', async ($, on) => {
+  engine(on)
+  let whileItRuns: string[] = []
+  on('tool.run', async () => {
+    whileItRuns = await rows($)
+    return { result: {} }
+  })
+  await begin($)
+  await spawn($)
+  await $.tool.check({ tool: 'Bash', input: push, agentId: AGENT.id, tool_use_id: 'p' } as never)
+  await $.classic.PermissionRequest({ ...base, tool_input: push } as never)
+  expect(await rows($)).toEqual(['Waiting on you: Build login form. wants to run `git push`'])
+  await $.tool.run({ tool: 'Bash', ...push, agentId: AGENT.id, tool_use_id: 'p' } as never)
+  expect(whileItRuns).toEqual(['Working: Build login form. git push'])
+})
+
+test('waiting ends when it is denied', async ($, on) => {
+  engine(on)
+  let waiting: string[] = []
+  on('tool.call', async () => {
+    await $.classic.PermissionRequest({ ...base, tool_input: push } as never)
+    waiting = await rows($)
+    return { deny: 'no' }
+  })
+  await begin($)
+  await spawn($)
+  await $.tool.call({ tool: 'Bash', ...push, agentId: AGENT.id } as never)
+  expect(waiting[0]?.startsWith('Waiting on you')).toBe(true)
+  expect((await rows($))[0]?.startsWith('Working')).toBe(true)
+})
+
+test('a request for any other tool outlasts parallel steps and ends with its batch', async ($, on) => {
+  engine(on)
+  on('tool.call', () => ({ result: {} }))
+  await begin($)
+  await spawn($)
+  const fetch = { tool_name: 'WebFetch', tool_input: { url: 'https://a.test' } }
+  await $.classic.PermissionRequest({ ...base, ...fetch } as never)
+  await $.tool.check({ tool: 'Read', input: { file_path: '/a' }, agentId: AGENT.id, tool_use_id: 'r' } as never)
+  expect(await rows($)).toEqual(['Waiting on you: Build login form. wants to fetch `https://a.test`'])
+  await $.classic.PostToolBatch({ agent_id: AGENT.id, tool_calls: [] } as never)
+  expect((await rows($))[0]?.startsWith('Working')).toBe(true)
+})
+
+test('three failures make it dizzy, a pass frees it, a stop says so', async ($, on) => {
+  engine(on)
+  await begin($)
+  await spawn($)
+  const tool_input = { command: 'npm test' }
+  for (const tool_use_id of ['1', '2', '3']) {
+    await $.classic.PostToolUseFailure({ ...base, tool_use_id, tool_input, error: 'Exit code 1\n2 failed' } as never)
+  }
+  expect(await rows($)).toEqual(['Going in circles: Build login form. `npm test` failed ×3'])
+  await $.classic.PostToolUse({ ...base, tool_use_id: '4', tool_input, tool_response: { stdout: 'ok' } } as never)
+  expect(await rows($)).toEqual(['Working: Build login form. ok'])
+  await complete($, 'aborted')
+  expect(await rows($)).toEqual(['Stopped: Build login form. ok'])
+})
+
+test('one already running gets a fish, and a resumed one keeps its own', async ($, on) => {
+  engine(on, [{ ...AGENT, taskStatus: 'running', startTime: 1 }, { ...AGENT, id: 'old', taskStatus: 'completed', startTime: 1 }])
+  await begin($)
+  expect(await rows($)).toEqual(['Working: Build login form. '])
+  await complete($, 'answer', 'Done')
+  await $.turn.start({ agentId: AGENT.id, turnId: 'u', text: 'More' })
+  expect(await rows($)).toEqual(['Working: Build login form. Done'])
+})
+
+test('the main loop, unknown agents and the handback draw nothing', async ($, on) => {
+  engine(on)
+  await begin($)
+  await $.tool.check({ tool: 'Bash', input: push, tool_use_id: 'm' } as never)
+  await $.classic.PermissionRequest({ ...base, agent_id: 'compaction', tool_input: push } as never)
+  await $.turn.start({ agentId: 'compaction', turnId: 'c', text: '' })
+  expect(await rows($)).toEqual([])
+  await spawn($)
+  await $.tool.check({ tool: 'SubagentHandback', input: {}, agentId: AGENT.id, tool_use_id: 'h' } as never)
+  expect(await rows($)).toEqual(['Working: Build login form. '])
+})
+
+test('pressing a row opens its bubbles in full, on every surface', async ($, on) => {
+  const clock = engine(on)
+  await begin($)
+  await spawn($)
+  const command = `echo ${'long '.repeat(20)}end`
+  await $.tool.check({ tool: 'Bash', input: { command }, agentId: AGENT.id, tool_use_id: 'l' } as never)
+  await clock.advance(65_000)
+  for (const surface of ['desktop', 'vscode', 'terminal'] as const) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    expect(await ui.find({ type: 'Text', text: /Running for/ })).toBe(undefined)
+    await ui.press({ key: AGENT.id })
+    expect((await ui.find({ type: 'Text', text: /Running for/ }))?.text).toBe('Running for 1m 5s')
+    expect((await ui.findAll({ type: 'Text', text: /long end$/ })).length).toBe(2)
+    await ui.press({ key: AGENT.id })
+    await ui.unmount()
+  }
+})

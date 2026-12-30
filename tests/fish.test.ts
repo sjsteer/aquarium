@@ -1,0 +1,119 @@
+import { describe as group, expect, test } from 'claude-code/testing'
+
+import { background, bubbleLayer, bubblesShown, emptySign, fishLayer, tankSize } from '../hooks/draw'
+import { ask, circling, describe, finishStep, reason, settle, start, step } from '../hooks/fish'
+import type { Fish } from '../types'
+
+const swim = (count: number) => {
+  let tank: Fish[] = []
+  for (let i = 0; i < count; i++) {
+    tank = settle(start(tank, { id: `a${i}`, name: `Task ${i}`, isChild: false, startedAt: 0 }, i), i)
+  }
+  return tank
+}
+const run = (fish: Fish, command: string, isFailed: boolean, output = 'same') =>
+  finishStep(fish, { id: 'x', tool: 'Bash', input: { command }, isFailed, output }, 0)
+const after = (...steps: [command: string, isFailed: boolean, output?: string][]) =>
+  circling(steps.reduce((fish, one) => run(fish, ...one), swim(1)[0]!).done)
+
+group('going in circles', () => {
+  test('the same step failing three times counts, with other steps between', () => {
+    expect(after(['npm test', true], ['edit', false], ['npm test', true], ['edit 2', false])).toBe(undefined)
+    expect(after(['npm test', true], ['a', false], ['npm test', true], ['b', false], ['npm test', true])).toEqual({
+      what: 'npm test',
+      count: 3,
+      isFailed: true,
+    })
+  })
+
+  test('it ends when that step passes, or when its failures are ten steps old', () => {
+    const failed: [string, boolean][] = [['npm test', true], ['npm test', true], ['npm test', true]]
+    expect(after(...failed, ['npm test', false])).toBe(undefined)
+    expect(after(...failed, ...Array.from({ length: 7 }, (_, i): [string, boolean] => [`${i}`, false]))?.count).toBe(3)
+    expect(after(...failed, ...Array.from({ length: 8 }, (_, i): [string, boolean] => [`${i}`, false]))).toBe(undefined)
+  })
+
+  test('the last three steps being one call with one outcome counts', () => {
+    expect(after(['ls', false], ['ls', false])).toBe(undefined)
+    expect(after(['ls', false], ['ls', false], ['ls', false])).toEqual({ what: 'ls', count: 3, isFailed: false })
+    expect(after(['ls', false], ['ls', false], ['ls', false], ['pwd', false])).toBe(undefined)
+    expect(after(['ls', false, '1'], ['ls', false, '2'], ['ls', false, '3'])).toBe(undefined)
+  })
+
+  test('three different edits to one file do not count', () => {
+    let fish = swim(1)[0]!
+    for (const new_string of ['a', 'b', 'c']) {
+      const input = { file_path: '/x/foo.ts', old_string: '', new_string }
+      fish = finishStep(fish, { id: 'x', tool: 'Edit', input, isFailed: false, output: 'ok' }, 0)
+    }
+    expect(circling(fish.done)).toBe(undefined)
+  })
+
+  test('a command is the same step whatever its description says', () => {
+    expect(describe('Bash', { command: 'ls', description: 'List' }).key).toBe(describe('Bash', { command: 'ls' }).key)
+  })
+})
+
+test('a fish both waiting and circling shows as waiting', () => {
+  let fish = swim(1)[0]!
+  for (let i = 0; i < 3; i++) fish = run(fish, 'npm test', true)
+  expect(settle([fish], 1)[0]?.mode).toBe('circling')
+  fish = ask(step(fish, 's', 'Bash', { command: 'git push' }, 1), 'Bash', { command: 'git push' })
+  const [shown] = settle([fish], 1)
+  expect(shown?.mode).toBe('waiting')
+  expect(reason(shown!)).toBe('wants to run `git push`')
+})
+
+test('one fish getting stuck leaves every other layer as it was', () => {
+  const size = tankSize(80)
+  const tank = swim(6)
+  const next = settle(tank.map(fish => (fish.id === 'a2' ? ask(fish, 'Bash', { command: 'x' }) : fish)), 5000)
+  tank.forEach((fish, i) => {
+    expect(fishLayer(next[i]!, size) === fishLayer(fish, size)).toBe(fish.id !== 'a2')
+  })
+})
+
+test('a freed spot does not move the fish that are still stuck', () => {
+  const asked = settle(swim(3).map(fish => ask(fish, 'Bash', { command: 'x' })), 10)
+  expect(asked.map(fish => fish.spot)).toEqual([0, 1, 2])
+  const freed = settle(asked.map(fish => (fish.id === 'a0' ? { ...fish, open: [] } : fish)), 20)
+  expect(freed.slice(1)).toEqual(asked.slice(1))
+})
+
+test('in a tank of 30 every stuck fish is named, and only those', () => {
+  const size = tankSize(60)
+  const tank = settle(swim(30).map((fish, i) => (i % 5 ? fish : ask(fish, 'Bash', { command: 'git push' }))), 100)
+  const places = new Set<string>()
+  for (const fish of tank) {
+    const layer = fishLayer(fish, size)
+    expect(layer.includes(`>${fish.name}<`)).toBe(fish.mode === 'waiting')
+    if (fish.mode === 'waiting') places.add(/<g transform="translate\([^)]+\)/.exec(layer)![0])
+  }
+  expect(places.size).toBe(6)
+})
+
+test('text from a subagent cannot break a picture', () => {
+  const size = tankSize(60)
+  const [fish] = swim(1)
+  const said = run({ ...fish!, name: '<b>&"' }, 'x', false, 'ok\n\x1b[31m</text><script>\x07 & "done"\x1b[0m\n')
+  expect(said.bubbles.at(-1)?.text).toBe('</text><script>  & "done"')
+  const markup = bubbleLayer(said, said.bubbles.at(-1)!, size) + fishLayer(said, size)
+  expect(markup.includes('<script>')).toBe(false)
+  expect(markup.includes('<b>')).toBe(false)
+})
+
+test('every picture stays under the 131,072 characters a surface takes', () => {
+  for (const columns of [20, 60, 125, 400]) {
+    const size = tankSize(columns)
+    const fish = settle(swim(5), 10)
+    const all = [background(size), emptySign(size), ...fish.map(one => fishLayer(one, size))]
+    expect(Math.max(...all.map(one => one.length)) < 131_072).toBe(true)
+  }
+})
+
+test('a bubble keeps its layer while a newer one rises', () => {
+  const fish = run(run(swim(1)[0]!, 'a', false, 'one'), 'b', false, 'two')
+  expect(bubblesShown(fish, 0).map(one => one?.text)).toEqual(['one', 'two'])
+  expect(bubblesShown(run(fish, 'c', false, 'three'), 0).map(one => one?.text)).toEqual(['three', 'two'])
+  expect(bubblesShown(fish, 7000)).toEqual([undefined, undefined])
+})

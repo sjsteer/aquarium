@@ -16,4 +16,8 @@ Last scan: 2026-12-30, commit `6cad30a`. If a line number is off, search for the
 - `hooks/draw.ts:220` (`positionAt`), a bubble's place is counted from the fish's last change of stance. ceiling: after the pane was hidden and shown again, bubbles may rise beside their fish until its next change of stance. upgrade: none named. `no-trigger`
 - `hooks/draw.ts:315` (`bubbleLayer`), a bubble's width is guessed at 6px a character. ceiling: text cannot be measured here, so wide or narrow letters fit badly. upgrade: none named. `no-trigger`
 
-4 markers, 3 with no trigger.
+## hooks/tank.tsx
+
+- `hooks/tank.tsx:45` (`Tank`), stuck fish that do not fit side by side are left out of the terminal's tank. ceiling: about one per 26 columns; the rows below still name every stuck subagent. upgrade: a second line once people run that many.
+
+5 markers, 3 with no trigger.

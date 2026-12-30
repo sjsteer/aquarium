@@ -2,7 +2,7 @@
 
 # Aquarium
 
-A pane for the Claude Code desktop app where every subagent is a fish, and a stuck one is impossible to miss.
+A pane for Claude Code, in the desktop app and the terminal, where every subagent is a fish, and a stuck one is impossible to miss.
 
 It only watches. You answer permission requests in the chat as usual.
 
@@ -17,6 +17,27 @@ It only watches. You answer permission requests in the chat as usual.
 
 - **Size:** a subagent started by another subagent is a smaller fish. In a crowd, all working fish shrink and lose their names, but stuck ones keep their signs.
 - **Rows below the tank:** one per subagent, stuck ones first. Click one for its last 12 bubbles. The row of a subagent that ended says whether it finished, was stopped or crashed, and stays for a minute.
+
+## In the terminal
+
+The tank is drawn with characters there, and swims too:
+
+```
+~~~~-~~~---~~-~~~~-~~~---~~-~~~~-~~~---~~-~~~~-~~~---~~-~~~~
+      |                         *   *
+><(((o>                       ><(((x>
+Fix login test                Update docs
+wants to run `git push`       `npm test` failed ×4
+                    <')))><               o
+                    Tidy types
+         ><((('>                                      )
+   )     Add dark mode     (                          (
+   (                       )            .             )
+..,.:..,...:,...,.:..,...:,...,.:..,...:,...,.:..,...:,...,.
+```
+
+- **Narrow terminal:** the pane opens by itself only when there is room beside the chat, from 144 columns. Until you open it with `/aquarium`, stuck subagents are named right above the prompt. While Claude Code shows a permission request, the request takes that place.
+- **Short terminal:** the tank gives way to the rows.
 
 ## Install
 
@@ -35,8 +56,6 @@ claude plugin install aquarium --marketplace sjsteer/aquarium
 In the desktop app: click + next to the prompt box, then Plugins, Add marketplace with `sjsteer/aquarium`, then Add plugin.
 
 The pane opens when a session starts. `/aquarium` opens it again after you close it.
-
-The tank is made for the desktop app. A terminal cannot draw it and shows the rows only.
 
 ## License
 

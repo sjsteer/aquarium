@@ -1,6 +1,6 @@
 # Aquarium: a live view of Claude Code subagents
 
-Status: approved, 29 December 2026. Updated 30 December 2026 with what the tests in the desktop app showed.
+Status: approved, 29 December 2026. Updated 30 December 2026 with what the tests in the desktop app showed, and for the release: it is published, and the terminal has a tank of its own.
 
 Items marked **(call)** are choices made while writing this spec, not things the user asked for. Change any of them.
 
@@ -26,13 +26,11 @@ The aquarium is a pane beside the chat where every subagent is a fish. It has tw
 - Alarms for quiet or slow subagents. A subagent that is thinking can look the same as one that is frozen.
 - One tank covering several sessions, or a tank floating over other apps.
 - Answering permission requests from the tank, or stopping and messaging subagents.
-- Sound, settings, and drawing the tank in the terminal, VS Code or mobile apps.
+- Sound, settings, and drawing the tank in VS Code or mobile apps.
 
-## Stretch goal
+## Release
 
-Publish it so other people can install it. This starts only once the first version meets everything under "Done when", and nothing in the first version waits on it.
-
-It would need a README and a license, which Claude Code's plugin directory requires, and a check that it behaves sensibly where the tank can't be drawn, such as the terminal. Where to publish it is still to be decided.
+It is installed from its GitHub repository, which is its own marketplace. Whether to submit it to Claude Code's plugin directory is still to be decided.
 
 ## What would make it a failure
 
@@ -74,6 +72,19 @@ What a subagent writes between steps isn't shown in the first version. **(call)*
 ### Rows under the tank
 
 There is one row per subagent, with its state, name and latest activity. Stuck ones come first. Clicking a row opens its last 12 bubbles in full and how long it has been running. A finished subagent's row stays for one minute. **(call)**
+
+### In the terminal
+
+The terminal can't draw SVG, so it has a simpler tank of characters, with the same fish, states and rows.
+
+- Stuck fish hang or turn side by side under the surface, each with its name and reason. As many are drawn as fit, about 26 columns each; the rows name them all.
+- Working fish swim below them with their names. In a crowd they are `><>`, without names.
+- Bubbles are scenery only. What a subagent just did is in its row.
+- The tank takes at most half the pane's height, and gives way to the rows when that is under 8 lines.
+- Above the prompt, an empty tank is not drawn, only "No subagents running".
+- It holds still when reduced motion is on, or when the terminal says that its window is not in front.
+
+A narrow terminal has no room for the pane until the user opens it. So while the pane is not on screen, a line above the prompt names each stuck subagent and why, three at most, then "+2 more: /aquarium". Claude Code's own permission request takes that place while it is up, so the line mostly tells of subagents going in circles.
 
 ### Notification
 
@@ -146,7 +157,8 @@ Every listener passes its event on unchanged.
 
 **Limits that matter**
 
-- The desktop app draws pictures as SVG, at most 131,072 characters each. The terminal can't draw SVG.
+- The desktop app draws pictures as SVG, at most 131,072 characters each. The terminal can't draw SVG, so its tank is a `Client`: a small module that the terminal runs itself, with a clock of its own.
+- A pane that opens by itself is shown only in a terminal of 144 columns or more, 110 once the user has opened it.
 - Redraws are capped at 10 a second, so smooth movement can't depend on them.
 
 ## Proved first
@@ -161,6 +173,14 @@ Tested in the desktop app on 30 December 2026.
 | Can we tell when a request is allowed, before a long command finishes? | Yes, by `tool.run`                                    |
 | Does Claude Code already send its own notification for this?           | Yes, so the tank sends none                           |
 | Is the tank readable with 30 fish?                                     | Too busy: smaller fish, with names only on stuck ones |
+
+Tested in the terminal on 30 December 2026, version 2.1.358 in tmux.
+
+| Question                                                         | Answer                                      |
+| ---------------------------------------------------------------- | ------------------------------------------- |
+| Does the tank swim without the pane being redrawn?               | Yes, as a `Client`                          |
+| Does a real permission request hook the right fish, and free it? | Yes                                         |
+| Does the pane beside the chat stay in view during a request?     | Yes, but the line above the prompt does not |
 
 Real permission requests need Manual mode. Auto mode approved harmless commands without asking.
 

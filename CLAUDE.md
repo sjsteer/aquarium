@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Aquarium is a Claude Code mod (a plugin of function hooks): a pane in the desktop app where every subagent is a fish, and one that is stuck gets a sign. `SPEC.md` is the approved spec: what the tank shows, the exact rules for "waiting" and "circling", and what was proved in the real app. `.docs/defer.md` lists the known shortcuts.
+Aquarium is a Claude Code mod (a plugin of function hooks): a pane in the desktop app and the terminal where every subagent is a fish, and one that is stuck gets a sign. `SPEC.md` is the approved spec: what the tank shows, the exact rules for "waiting" and "circling", and what was proved in the real app. `.docs/defer.md` lists the known shortcuts.
 
 ## Commands
 
@@ -22,10 +22,11 @@ npx -y prettier@3.10.3 --write .  # format
 
 ## Architecture
 
-Events go one way: `hooks/register.tsx` hears them, `hooks/fish.ts` turns them into a new list of fish, and `hooks/draw.ts` draws that list.
+Events go one way: `hooks/register.tsx` hears them, `hooks/fish.ts` turns them into a new list of fish, and `hooks/draw.ts` draws that list, or `hooks/tank.tsx` in the terminal.
 
 - **`fish.ts`** holds the rules as pure functions, with no `$` and no drawing. `settle` runs after every change and gives each fish its mode, sign, size and spot. A fish whose stance did not change must keep every value it is drawn from.
 - **`draw.ts`** makes SVG strings. All movement is CSS inside a layer.
+- **`tank.tsx`** is the terminal's tank, made of characters. The terminal runs it, so it has no `$` and gets all it draws from as plain props.
 - **`register.tsx`** is the only file that touches the engine. The list is one `$.state` value, declared in `types/index.d.ts`.
 
 ### Things that break easily

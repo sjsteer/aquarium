@@ -53,9 +53,14 @@ group('going in circles', () => {
     expect(describe('Bash', { command: 'ls', description: 'List' }).key).toBe(describe('Bash', { command: 'ls' }).key)
   })
 
-  test('a command that opens with comments is shown by its first line that runs', () => {
+  test('a command is shown by what it runs, not by a comment or a cd before it', () => {
     expect(describe('Bash', { command: '# Clean up\n\n# the build\nrm -rf build\nls' }).what).toBe('rm -rf build')
-    expect(describe('Bash', { command: '# only this' }).what).toBe('# only this')
+    expect(describe('Bash', { command: 'cd "/Users/me/My App" && npm test' }).what).toBe('npm test')
+    expect(describe('Bash', { command: '# Test\ncd /a; cd b\nnpm test' }).what).toBe('npm test')
+    expect(describe('Bash', { command: 'cd "$DIR" && npm test' }).what).toBe('cd "$DIR" && npm test')
+    for (const command of ['# only this', 'cd /only/this', 'cd /only/this\n']) {
+      expect(describe('Bash', { command }).what).toBe(command.trim())
+    }
   })
 })
 
@@ -155,6 +160,21 @@ test('a sign says what is wrong however long the command is', () => {
   expect(fishLayer(dizzy!, size).includes('>npx vitest run s… failed ×3<')).toBe(true)
   const [hooked] = settle([ask(fish!, 'Bash', { command })], 1)
   expect(fishLayer(hooked!, size).includes('>wants to run npx vitest ru…<')).toBe(true)
+})
+
+test('two bubbles of one fish never cover each other, however quickly they follow', () => {
+  let [fish] = swim(1)
+  let now = 0
+  // Steps from 0 to 4.9 seconds apart, in an order that mixes short and long.
+  for (let i = 0; i < 400; i++) {
+    now += ((i * 37) % 50) * 100
+    fish = step(fish!, `${i}`, 'Bash', { command: `${i}` }, now)
+    const [a, b] = fish.bubbles.slice(-2)
+    if (!b || now - a!.at >= 7000) continue
+    const apart = a!.drop - ((now - a!.at) * 72) / 7000 - b.drop
+    expect(Math.abs(apart) > 23.9).toBe(true)
+    expect(b.drop < 48).toBe(true)
+  }
 })
 
 test('a rising bubble stays put while its fish is hooked and freed', () => {

@@ -2,6 +2,8 @@
 import type { Bubble, DoneStep, End, Fish, Mode, OpenStep } from '../types'
 
 const ROW_STAYS_MS = 60_000
+/** Every bubble rises this far in this time, at one speed, so two never close in on each other. */
+export const BUBBLE = { ms: 7000, rise: 72, gap: 24 }
 
 const VERBS: Record<string, [verb: string, argument: string]> = {
   Bash: ['run', 'command'],
@@ -36,9 +38,10 @@ export const cut = (text: string, max: number) => {
 export function describe(tool: string, input: unknown) {
   const args = (input ?? {}) as Record<string, unknown>
   const [verb, argument] = VERBS[tool] ?? ['use', '']
-  // A script may open with comments: what matters is the first line that runs.
-  const said = String(args[argument] ?? '').replace(/^(\s*#.*\n)+/, '')
-  let thing = firstLine(said) || tool.replace(/^mcp__(.+?)__/, '$1 ')
+  // What matters is the first command that runs, not a comment or a `cd` before it.
+  const said = String(args[argument] ?? '')
+  const main = tool === 'Bash' ? said.replace(/^(\s*#.*\n|\s*cd [^\n;&|$`]+(&&|;|\n))+/, '') : said
+  let thing = firstLine(main) || firstLine(said) || tool.replace(/^mcp__(.+?)__/, '$1 ')
   if (argument.endsWith('_path')) thing = thing.split('/').at(-1) || thing
   thing = cut(thing, 300)
 
@@ -116,9 +119,13 @@ export function settle(tank: Fish[], now: number): Fish[] {
 
 function bubble(fish: Fish, text: string, now: number): Bubble[] {
   if (!text) return fish.bubbles
-  const id = (fish.bubbles.at(-1)?.id ?? -1) + 1
+  const before = fish.bubbles.at(-1)
+  const id = (before?.id ?? -1) + 1
+  // Where the one before is now, below the usual start; at most two are shown.
+  const below = before ? before.drop - ((now - before.at) * BUBBLE.rise) / BUBBLE.ms : -BUBBLE.gap
+  const drop = Math.abs(below) < BUBBLE.gap ? below + BUBBLE.gap : 0
   const { mode, since, spot, was } = fish
-  return [...fish.bubbles, { id, at: now, text: cut(text, 500), from: { mode, since, spot, was } }].slice(-12)
+  return [...fish.bubbles, { id, at: now, text: cut(text, 500), from: { mode, since, spot, was }, drop }].slice(-12)
 }
 
 export type Start = { id: string; name: string; isChild: boolean; startedAt: number }

@@ -6,7 +6,7 @@ import { background, bubbleLayer, bubblesShown, emptySign, fishLayer, isGone, is
 import { allow, ask, close, finish, finishStep, prune, settle, start, step } from './fish'
 
 const PANE = { id: 'aquarium', title: 'Aquarium' }
-const tank = atom({ plugin: 'aquarium', key: 'tank' } as const, [], { shape: 'tank-2' })
+const tank = atom({ plugin: 'aquarium', key: 'tank' } as const, [], { shape: 'tank-3' })
 const opened = atom({ plugin: 'aquarium', key: 'opened' } as const, '')
 
 // Hooking `tool.run` or `tool.call` for a tool turns off some of Claude Code's

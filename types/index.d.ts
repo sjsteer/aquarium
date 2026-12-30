@@ -9,8 +9,11 @@ export type DoneStep = { key: string; what: string; isFailed: boolean; outcome: 
 export type Stance = { mode: Mode; since: number; spot: number }
 /** Where a fish is drawn: its stance, and the one it is gliding over from. */
 export type Place = Stance & { was: Stance }
-/** `from` is kept because the fish may have moved on while the bubble still rises. */
-export type Bubble = { id: number; at: number; text: string; from: Place }
+/**
+ * `from` is kept because the fish may have moved on while the bubble still rises.
+ * `drop` is how far below its usual start it begins, clear of the bubble before it.
+ */
+export type Bubble = { id: number; at: number; text: string; from: Place; drop: number }
 
 export type Fish = Place & {
   id: string

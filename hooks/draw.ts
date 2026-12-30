@@ -2,13 +2,12 @@
 // markup changes only when its own fish or bubble does, and all movement is CSS
 // inside it, so a redraw never touches the rest of the tank.
 import type { Bubble, Fish, Place, Stance } from '../types'
-import { cut } from './fish'
+import { BUBBLE, cut } from './fish'
 
 export type Size = { width: number; height: number }
 type Point = { x: number; y: number }
 
 const HEIGHT = 400
-const BUBBLE_MS = 7000
 const LEAVE_MS = 4000
 const GLIDE_MS = 1200
 const CELL = { width: 158, height: 84 }
@@ -27,7 +26,7 @@ export const isGone = (fish: Fish, now: number) => !!fish.end && now - fish.end.
 
 /** The bubbles still rising, the newest of each parity: a layer each. */
 export function bubblesShown(fish: Fish, now: number) {
-  const rising = fish.bubbles.filter(one => now - one.at < BUBBLE_MS).slice(fish.isSmall ? -1 : -2)
+  const rising = fish.bubbles.filter(one => now - one.at < BUBBLE.ms).slice(fish.isSmall ? -1 : -2)
   return [rising.find(one => one.id % 2 === 0), rising.find(one => one.id % 2 === 1)] as const
 }
 
@@ -148,7 +147,8 @@ function lapOf(lane: number, { width, height }: Size) {
   return {
     left: 64,
     right: width - 64,
-    y: 64 + fraction(0.42 + lane * 0.618) * (height - 150),
+    // Deep enough for a bubble to rise all its way.
+    y: 110 + fraction(0.42 + lane * 0.618) * (height - 196),
     seconds,
     ahead: fraction(0.12 + lane * 0.382) * seconds,
   }
@@ -285,13 +285,13 @@ export function bubbleLayer(fish: Fish, bubble: Bubble, size: Size) {
   const width = Math.min(size.width - 8, [...text].length * 6 + 20)
   const from = positionAt(bubble.from, fish.lane, bubble.at, size)
   const x = Math.min(size.width - width / 2 - 4, Math.max(width / 2 + 4, from.x))
-  const y = Math.max(30, from.y - 24)
-  const rise = Math.min(96, y - 14)
+  const y = Math.max(BUBBLE.rise + 14, from.y - 24) + bubble.drop
+  const up = (part: number) => `translateY(${n(-BUBBLE.rise * part)}px)`
 
   return svg(
     size,
-    `.rise{animation:rise ${BUBBLE_MS}ms cubic-bezier(.3,.3,.6,1) forwards}` +
-      `@keyframes rise{0%{opacity:0;transform:translateY(8px) scale(.4)}6%{opacity:1;transform:translateY(0) scale(1)}95%{opacity:1;transform:translateY(${-n(rise)}px) scale(1)}to{opacity:0;transform:translateY(${-n(rise)}px) scale(1.2)}}` +
+    `.rise{animation:rise ${BUBBLE.ms}ms linear forwards}` +
+      `@keyframes rise{0%{opacity:0;transform:${up(0)} scale(.4)}6%{opacity:1;transform:${up(0.06)} scale(1)}95%{opacity:1;transform:${up(0.95)} scale(1)}to{opacity:0;transform:${up(1)} scale(1.2)}}` +
       '.sway{animation:sway 1.8s ease-in-out infinite alternate}@keyframes sway{from{transform:translateX(-3px)}to{transform:translateX(3px)}}',
     `<g transform="translate(${n(x)} ${n(y)})"><g class="rise"><g class="sway">` +
       `<rect x="${-width / 2}" y="-11" width="${width}" height="22" rx="11" fill="#0d3a63" fill-opacity=".78" stroke="#bfe9ff" stroke-opacity=".75"/>` +

@@ -171,6 +171,21 @@ test('one that just finished stays so while the list still has it running', asyn
   expect(await rows($)).toEqual(['Finished: Build login form. Done'])
 })
 
+test('a burst from 30 subagents loses nothing', async ($, on) => {
+  const ids = Array.from({ length: 30 }, (_, i) => `b${i}`)
+  engine(on, ids.map(id => ({ ...AGENT, id, taskStatus: 'running', startTime: 1 })))
+  await begin($)
+  const tool_response = { stdout: 'ok' }
+  await Promise.all(
+    ids.flatMap(agent_id => [
+      $.classic.PostToolUse({ ...base, agent_id, tool_use_id: '1', tool_input: { command: 'a' }, tool_response } as never),
+      $.classic.PermissionRequest({ ...base, agent_id, tool_input: push } as never),
+      $.classic.PostToolUse({ ...base, agent_id, tool_use_id: '2', tool_input: { command: 'b' }, tool_response } as never),
+    ]),
+  )
+  expect((await rows($)).filter(row => row.startsWith('Waiting on you')).length).toBe(30)
+})
+
 test('the main loop, unknown agents and the handback draw nothing', async ($, on) => {
   engine(on)
   await begin($)

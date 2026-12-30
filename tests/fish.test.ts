@@ -52,6 +52,11 @@ group('going in circles', () => {
   test('a command is the same step whatever its description says', () => {
     expect(describe('Bash', { command: 'ls', description: 'List' }).key).toBe(describe('Bash', { command: 'ls' }).key)
   })
+
+  test('a command that opens with comments is shown by its first line that runs', () => {
+    expect(describe('Bash', { command: '# Clean up\n\n# the build\nrm -rf build\nls' }).what).toBe('rm -rf build')
+    expect(describe('Bash', { command: '# only this' }).what).toBe('# only this')
+  })
 })
 
 test('a step does not keep the file it writes', () => {

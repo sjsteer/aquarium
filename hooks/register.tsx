@@ -27,9 +27,16 @@ const STATES = {
 // The rows' order too: stuck ones first.
 const ORDER = Object.keys(STATES)
 
-async function changeTank($: EngineInterface, fn: (list: Fish[], now: number) => Fish[]) {
-  const now = await $.clock.now()
-  await update($, tank, list => settle(fn(list, now), now))
+// All fish share one value, and `update` gives up after a number of tries when
+// others keep writing it. So the changes wait in line, or a burst would lose some.
+let last: Promise<unknown> = Promise.resolve()
+function changeTank($: EngineInterface, fn: (list: Fish[], now: number) => Fish[]) {
+  const mine = last.then(async () => {
+    const now = await $.clock.now()
+    await update($, tank, list => settle(fn(list, now), now))
+  })
+  last = mine.catch(() => {})
+  return mine
 }
 
 /** Changes one fish. The main loop and agents with no fish are ignored. */

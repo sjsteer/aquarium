@@ -36,7 +36,9 @@ export const cut = (text: string, max: number) => {
 export function describe(tool: string, input: unknown) {
   const args = (input ?? {}) as Record<string, unknown>
   const [verb, argument] = VERBS[tool] ?? ['use', '']
-  let thing = firstLine(String(args[argument] ?? '')) || tool.replace(/^mcp__(.+?)__/, '$1 ')
+  // A script may open with comments: what matters is the first line that runs.
+  const said = String(args[argument] ?? '').replace(/^(\s*#.*\n)+/, '')
+  let thing = firstLine(said) || tool.replace(/^mcp__(.+?)__/, '$1 ')
   if (argument.endsWith('_path')) thing = thing.split('/').at(-1) || thing
   thing = cut(thing, 300)
 

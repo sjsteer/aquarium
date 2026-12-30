@@ -8,9 +8,6 @@ on:
 permissions:
   contents: read
 
-env:
-  CLAUDE_CODE: '@anthropic-ai/claude-code@2.1.352'
-
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -18,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: npx -y prettier@3.10.3 --check .
-      - run: npm install -g "$CLAUDE_CODE"
+      - run: npm install -g @anthropic-ai/claude-code@2.1.352
       - run: claude plugin validate .
       - run: claude plugin test .
 

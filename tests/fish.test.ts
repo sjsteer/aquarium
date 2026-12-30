@@ -70,6 +70,19 @@ test('a fish that is leaving is not drawn again when the crowd thins', () => {
   expect(thin[0]).toEqual(left[0])
 })
 
+test('fish shrink at 13 and grow back at 8, whatever those that left looked like', () => {
+  const sizes = (tank: Fish[]) => [...new Set(tank.filter(fish => !fish.end).map(fish => fish.isSmall))]
+  const end = (tank: Fish[], from: number) =>
+    settle(tank.map((fish, i) => (i < from ? fish : finish(fish, 'finished', '', 50))), 50)
+  const add = (tank: Fish[], id: string) => settle(start(tank, { id, name: id, isChild: false, startedAt: 60 }, 60), 60)
+  const crowd = swim(13)
+  expect([sizes(swim(12)), sizes(crowd), sizes(end(crowd, 9)), sizes(end(crowd, 8))]).toEqual([[false], [true], [true], [false]])
+  expect(sizes(add(end(crowd, 9), 'new'))).toEqual([true])
+  expect(sizes(add(end(crowd, 8), 'new'))).toEqual([false])
+  // The same for one that comes back.
+  expect(sizes(add(end(crowd, 8), 'a12'))).toEqual([false])
+})
+
 test('a fish both waiting and circling shows as waiting', () => {
   let fish = swim(1)[0]!
   for (let i = 0; i < 3; i++) fish = run(fish, 'npm test', true)

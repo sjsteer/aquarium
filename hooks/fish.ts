@@ -116,18 +116,19 @@ function bubble(fish: Fish, text: string, now: number): Bubble[] {
 
 export type Start = { id: string; name: string; isChild: boolean; startedAt: number }
 
-/** Adds a subagent, or brings a finished one back as the same fish. */
+/** Adds a subagent, or brings a finished one back as the same fish. `settle` decides its size. */
 export function start(tank: Fish[], one: Start, now: number): Fish[] {
   if (tank.some(fish => fish.id === one.id)) {
     return tank.map(fish =>
-      fish.id === one.id && fish.end ? { ...fish, end: undefined, startedAt: now, open: [], done: [] } : fish,
+      fish.id === one.id && fish.end
+        ? { ...fish, end: undefined, isSmall: false, startedAt: now, open: [], done: [] }
+        : fish,
     )
   }
   const stance = { mode: 'working', since: now, spot: 0 } as const
   const lane = lowestFree(tank.map(fish => fish.lane))
-  const isSmall = tank.some(fish => fish.isSmall)
   const name = firstLine(one.name)
-  return [...tank, { ...one, ...stance, name, was: stance, lane, sign: '', isSmall, open: [], done: [], bubbles: [] }]
+  return [...tank, { ...one, ...stance, name, was: stance, lane, sign: '', isSmall: false, open: [], done: [], bubbles: [] }]
 }
 
 export function step(fish: Fish, id: string, tool: string, input: unknown, now: number): Fish {

@@ -57,12 +57,17 @@ async function catchUp($: EngineInterface, awake?: string) {
   const agents = (await $.agent.list()).filter(agent => !awake || agent.id === awake)
   await changeTank($, (list, now) => {
     for (const { id, teammateId, description, type, parentId, startTime, status, taskStatus } of agents) {
-      const how = !awake && ({ completed: 'finished', failed: 'crashed', killed: 'stopped' } as Record<string, End>)[taskStatus]
+      const how =
+        !awake && ({ completed: 'finished', failed: 'crashed', killed: 'stopped' } as Record<string, End>)[taskStatus]
       if (how) list = list.map(fish => (fish.id === id ? finish(fish, how, '', now) : fish))
       // A teammate between turns is `idle`, and one in a terminal of its own goes by its
       // address and is never heard: neither gets a fish unless it wakes here.
       else if (!list.some(fish => fish.id === id) && (awake || (status !== 'idle' && id !== teammateId))) {
-        list = start(list, { id, name: description || type, isChild: !!parentId, startedAt: awake ? now : startTime }, now)
+        list = start(
+          list,
+          { id, name: description || type, isChild: !!parentId, startedAt: awake ? now : startTime },
+          now,
+        )
       }
     }
     return list
@@ -273,7 +278,11 @@ export const register: Register = on => {
         <Box position="relative" overflow="hidden">
           <Svg source={background(size)} alt="Aquarium" />
           {layer(list.some(fish => !fish.end) ? '' : emptySign(size), 'No subagents running')}
-          {group(lanes.map(fish => layer(fish && !isStuck(fish) && !isGone(fish, now) ? fishLayer(fish, size) : '', fish?.name ?? '')))}
+          {group(
+            lanes.map(fish =>
+              layer(fish && !isStuck(fish) && !isGone(fish, now) ? fishLayer(fish, size) : '', fish?.name ?? ''),
+            ),
+          )}
           {group(
             lanes.flatMap(fish => {
               const [even, odd] = fish ? bubblesShown(fish, now) : []

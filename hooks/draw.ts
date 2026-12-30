@@ -47,7 +47,7 @@ type Paint = (x: number, y: number) => string | undefined
 function pixels(columns: number, rows: number, paint: Paint) {
   const paths = new Map<string, string>()
   for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < columns; ) {
+    for (let x = 0; x < columns;) {
       const color = paint(x, y)
       const from = x
       do x++
@@ -73,11 +73,35 @@ const RAMPS = {
 } as const satisfies Record<string, Ramp>
 
 const SPECIES: Species[] = [
-  { body: RAMPS.orange, mark: RAMPS.white, belly: '#ffd9a0', tall: 7.4, marks: x => (x > 23 && x < 27) || (x > 14 && x < 18) },
-  { body: RAMPS.blue, mark: RAMPS.navy, belly: '#8fd0ff', tall: 7, marks: (x, y) => x < 25 && Math.abs(y - 9 + (x - 18) * 0.12) < 1.6 },
-  { body: RAMPS.yellow, mark: RAMPS.navy, belly: '#fff6c8', tall: 8.6, marks: x => x === 27 || x === 28 || x === 12 || x === 13 },
+  {
+    body: RAMPS.orange,
+    mark: RAMPS.white,
+    belly: '#ffd9a0',
+    tall: 7.4,
+    marks: x => (x > 23 && x < 27) || (x > 14 && x < 18),
+  },
+  {
+    body: RAMPS.blue,
+    mark: RAMPS.navy,
+    belly: '#8fd0ff',
+    tall: 7,
+    marks: (x, y) => x < 25 && Math.abs(y - 9 + (x - 18) * 0.12) < 1.6,
+  },
+  {
+    body: RAMPS.yellow,
+    mark: RAMPS.navy,
+    belly: '#fff6c8',
+    tall: 8.6,
+    marks: x => x === 27 || x === 28 || x === 12 || x === 13,
+  },
   { body: RAMPS.pink, mark: RAMPS.yellow, belly: '#ffdcec', tall: 6.6, marks: x => x < 17 },
-  { body: RAMPS.teal, mark: RAMPS.white, belly: '#d5ffee', tall: 7.2, marks: (x, y) => (x + y * 2) % 7 === 0 && x < 27 },
+  {
+    body: RAMPS.teal,
+    mark: RAMPS.white,
+    belly: '#d5ffee',
+    tall: 7.2,
+    marks: (x, y) => (x + y * 2) % 7 === 0 && x < 27,
+  },
 ]
 
 const SPRITE = { columns: 38, rows: 24, pixel: 1.4, middle: 12 }
@@ -92,7 +116,8 @@ function paintBody({ body, mark, belly, tall, marks }: Species): Paint {
     const edge = dx * dx + dy * dy
 
     if (edge <= 1) {
-      if (x >= 29 && x <= 31 && y >= 9 && y <= 11) return x === 29 && y === 9 ? '#ffffff' : x >= 30 && y >= 10 ? '#0a0f22' : '#e9f2fb'
+      if (x >= 29 && x <= 31 && y >= 9 && y <= 11)
+        return x === 29 && y === 9 ? '#ffffff' : x >= 30 && y >= 10 ? '#0a0f22' : '#e9f2fb'
       if (x === 34 && y === 14) return body[0]
       // Lit from above and a little behind, as by the shafts of light.
       const light = 0.42 - 0.5 * dy - 0.12 * dx + 0.34 * Math.sqrt(1 - edge) + dither(x, y)
@@ -104,20 +129,26 @@ function paintBody({ body, mark, belly, tall, marks }: Species): Paint {
     }
     // The fin along the back, and a small one below.
     const top = SPRITE.middle - tall
-    if (x > 13 && x < 27 && y < SPRITE.middle && y > top - 4 + Math.abs(x - 18) * 0.32) return tone(mark, 0.35 + (x % 3) * 0.17)
-    if (x > 14 && x < 21 && y > SPRITE.middle && y < SPRITE.middle + tall + 3 - (21 - x) * 0.4) return tone(mark, 0.2 + (x % 2) * 0.16)
+    if (x > 13 && x < 27 && y < SPRITE.middle && y > top - 4 + Math.abs(x - 18) * 0.32)
+      return tone(mark, 0.35 + (x % 3) * 0.17)
+    if (x > 14 && x < 21 && y > SPRITE.middle && y < SPRITE.middle + tall + 3 - (21 - x) * 0.4)
+      return tone(mark, 0.2 + (x % 2) * 0.16)
   }
 }
 
-const paintTail = ({ mark }: Species): Paint => (x, y) => {
-  const spread = 1.6 + (10 - x) * 0.72
-  const off = Math.abs(y - SPRITE.middle)
-  if (x > 10 || off > spread || (x < 4 && off < (4 - x) * 1.1)) return
-  return tone(mark, 0.66 - off * 0.05 - (y % 2) * 0.18 + dither(x, y))
-}
+const paintTail =
+  ({ mark }: Species): Paint =>
+  (x, y) => {
+    const spread = 1.6 + (10 - x) * 0.72
+    const off = Math.abs(y - SPRITE.middle)
+    if (x > 10 || off > spread || (x < 4 && off < (4 - x) * 1.1)) return
+    return tone(mark, 0.66 - off * 0.05 - (y % 2) * 0.18 + dither(x, y))
+  }
 
-const paintFin = ({ body }: Species): Paint => (x, y) =>
-  x + y < 7 && y < 5 && x < 6 ? tone(body, 0.75 - y * 0.14 - (x % 2) * 0.12) : undefined
+const paintFin =
+  ({ body }: Species): Paint =>
+  (x, y) =>
+    x + y < 7 && y < 5 && x < 6 ? tone(body, 0.75 - y * 0.14 - (x % 2) * 0.12) : undefined
 
 const sprites = new Map<number, string>()
 /** A fish facing right, its middle at the origin; its mouth is at `MOUTH`. */
@@ -303,7 +334,11 @@ export function bubbleLayer(fish: Fish, bubble: Bubble, size: Size) {
 }
 
 export const emptySign = (size: Size) =>
-  svg(size, '', `<g transform="translate(${size.width / 2} ${size.height * 0.42})">${label('No subagents running', 0).replace('font-size="11"', 'font-size="14"')}</g>`)
+  svg(
+    size,
+    '',
+    `<g transform="translate(${size.width / 2} ${size.height * 0.42})">${label('No subagents running', 0).replace('font-size="11"', 'font-size="14"')}</g>`,
+  )
 
 // ---- Scenery ----
 
@@ -340,7 +375,13 @@ function kelp(x: number, bottom: number, tall: number, colors: [string, string, 
 
 function coral(x: number, bottom: number, colors: [string, string, string]) {
   const drawn = pixels(22, 18, (px, py) => {
-    for (const [stem, top, reach] of [[10, 1, 0], [4, 5, 6], [17, 4, 7], [7, 8, 3], [14, 9, 4]] as const) {
+    for (const [stem, top, reach] of [
+      [10, 1, 0],
+      [4, 5, 6],
+      [17, 4, 7],
+      [7, 8, 3],
+      [14, 9, 4],
+    ] as const) {
       const isStem = Math.abs(px - stem) <= 1 && py >= top && py < 18 - (reach ? 5 : 0)
       const isArm = reach > 0 && py >= 11 && py <= 12 && px >= Math.min(stem, 10) && px <= Math.max(stem, 10)
       if (isStem || isArm) return colors[py < top + 2 ? 2 : px < stem ? 1 : 0]

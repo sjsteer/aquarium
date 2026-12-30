@@ -132,6 +132,18 @@ test('a sign that changes does not send its fish gliding in again', () => {
   expect(fishLayer(dizzier!, tankSize(60)).includes('from{transform:translate(0px,0px)}')).toBe(true)
 })
 
+test('a sign says what is wrong however long the command is', () => {
+  const size = tankSize(60)
+  const command = 'npx vitest run src/components/login-form.test.ts --coverage'
+  let [fish] = swim(1)
+  for (let i = 0; i < 3; i++) fish = run(fish!, command, true)
+  const [dizzy] = settle([fish!], 1)
+  expect(dizzy?.sign).toBe('`npx vitest run src/components/login-for…` failed ×3')
+  expect(fishLayer(dizzy!, size).includes('>npx vitest run s… failed ×3<')).toBe(true)
+  const [hooked] = settle([ask(fish!, 'Bash', { command })], 1)
+  expect(fishLayer(hooked!, size).includes('>wants to run npx vitest ru…<')).toBe(true)
+})
+
 test('a rising bubble stays put while its fish is hooked and freed', () => {
   const size = tankSize(60)
   const input = { command: 'git push' }

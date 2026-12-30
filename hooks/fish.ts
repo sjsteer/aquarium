@@ -70,7 +70,8 @@ export function circling(done: DoneStep[]): Loop | undefined {
 function signOf(fish: Fish, mode: Mode) {
   if (mode === 'waiting') return fish.open.find(step => step.isWaiting)?.want ?? ''
   const loop = mode === 'circling' ? circling(fish.done) : undefined
-  return loop ? `\`${loop.what}\` ${loop.isFailed ? 'failed' : 'repeated'} ×${loop.count}` : ''
+  // Cut here, so that a row has room for the reason after it.
+  return loop ? `\`${cut(loop.what, 40)}\` ${loop.isFailed ? 'failed' : 'repeated'} ×${loop.count}` : ''
 }
 
 const lowestFree = (taken: number[]) => {

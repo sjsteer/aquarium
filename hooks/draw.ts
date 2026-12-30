@@ -250,10 +250,12 @@ function stuckLayer(fish: Fish, size: Size, drawn: string, glide: string) {
   const { x, y } = spotOf(fish, size)
   const scale = 0.7 * (fish.isChild ? 0.8 : 1)
   const width = CELL.width - 6
+  // A long command is cut, never the words around it: they say what is wrong.
+  const why = fish.sign.replace(/`(.*)`/, (all, what: string) => cut(what, 27 - (fish.sign.length - all.length)))
   const sign =
     `<g transform="translate(0 24)"><rect x="${-width / 2}" width="${width}" height="34" rx="7" fill="#07142b" fill-opacity=".94" stroke="${color}" stroke-width="1.5"/>` +
     `<text text-anchor="middle" ${FONT} font-size="11"><tspan x="0" y="14" font-weight="650" fill="#fff">${escape(cut(fish.name, 24))}</tspan>` +
-    `<tspan x="0" y="27" font-size="10.5" fill="${color}">${escape(cut(fish.sign.replace(/`/g, ''), 27))}</tspan></text></g>`
+    `<tspan x="0" y="27" font-size="10.5" fill="${color}">${escape(why)}</tspan></text></g>`
   const glow =
     `<defs><radialGradient id="g"><stop stop-color="${color}" stop-opacity=".75"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient></defs>` +
     '<circle class="glow" r="40" fill="url(#g)"/>'

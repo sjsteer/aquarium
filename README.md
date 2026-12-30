@@ -17,6 +17,7 @@ It only watches. You answer permission requests in the chat as usual.
 
 - **Size:** a subagent started by another subagent is a smaller fish. In a crowd, all working fish shrink and lose their names, but stuck ones keep their signs.
 - **Rows below the tank:** one per subagent, stuck ones first. Click one for its last 12 bubbles. The row of a subagent that ended says whether it finished, was stopped or crashed, and stays for a minute.
+- **Status line:** while any subagent is stuck, it says how many, such as `1 waiting on you · 2 going in circles`, even with the pane closed.
 
 ## Install
 

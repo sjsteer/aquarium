@@ -1,0 +1,5 @@
+{
+  "name": "aquarium",
+  "owner": { "name": "sjsteer" },
+  "plugins": [{ "name": "aquarium", "source": "./" }]
+}

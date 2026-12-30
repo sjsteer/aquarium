@@ -2,10 +2,23 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { End, Fish } from '../types'
-import { background, bubbleLayer, bubblesShown, emptySign, fishLayer, isGone, isStuck, tankSize } from './draw'
+import {
+  FISH_COLORS,
+  background,
+  bubbleLayer,
+  bubblesShown,
+  emptySign,
+  fishLayer,
+  isGone,
+  isStuck,
+  tankSize,
+} from './draw'
 import { allow, ask, close, finish, finishStep, prune, settle, start, step } from './fish'
+import { LEAST_ROWS } from './tank'
+import type { TankProps } from './tank'
 
-const PANE = { id: 'aquarium', title: 'Aquarium' }
+// `rows`: what a terminal gives it above the prompt, where it would get a third.
+const PANE = { id: 'aquarium', title: 'Aquarium', rows: 24 }
 const tank = atom({ plugin: 'aquarium', key: 'tank' } as const, [], { shape: 'tank-3' })
 const opened = atom({ plugin: 'aquarium', key: 'opened' } as const, '')
 
@@ -26,6 +39,13 @@ const STATES = {
 } as const
 // The rows' order too: stuck ones first.
 const ORDER = Object.keys(STATES)
+const inOrder = (list: Fish[]) =>
+  [...list].sort((a, b) => ORDER.indexOf(a.mode) - ORDER.indexOf(b.mode) || a.startedAt - b.startedAt)
+
+const TEXT_TANK_ROWS = 14
+// What a terminal's tank leaves to the rows at the least: one subagent, and the name of the next.
+const LEAST_LIST_ROWS = 3
+const BAND_ROWS = 3
 
 // All fish share one value, and `update` gives up after a number of tries when
 // others keep writing it. So the changes wait in line, or a burst would lose some.
@@ -213,12 +233,37 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // A terminal often has no room for the pane, so while that is not on screen the
+  // stuck ones are named right above the prompt.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.surface !== 'terminal' || e.props.hasSurvey) return next(e)
+    const stuck = inOrder((await read($, tank)).filter(isStuck))
+    if (!stuck.length || (await $.ui.panes()).some(pane => pane.id === PANE.id && pane.isShown)) return next(e)
+    const { Box, Text } = $.ui.resolve(e)
+    const more = stuck.length - BAND_ROWS
+
+    return (
+      <Box flexDirection="column">
+        {stuck.slice(0, BAND_ROWS).map(fish => (
+          <Text wrap="truncate-end">
+            <Text color={STATES[fish.mode].color} weight="semibold">
+              {STATES[fish.mode].label}
+            </Text>
+            {`  ${fish.name}  `}
+            <Text dimColor>{fish.sign}</Text>
+          </Text>
+        ))}
+        {more > 0 && <Text dimColor>{`+${more} more: /aquarium`}</Text>}
+      </Box>
+    )
+  })
+
   on('ui.render', { component: 'Pane', requestId: PANE.id }, async ($, e) => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const list = await read($, tank)
     const openId = await read($, opened)
     const now = await $.clock.now()
-    const rows = [...list].sort((a, b) => ORDER.indexOf(a.mode) - ORDER.indexOf(b.mode) || a.startedAt - b.startedAt)
+    const rows = inOrder(list)
 
     return (
       <Box flexDirection="column" gap="sm">
@@ -267,8 +312,31 @@ export const register: Register = on => {
     )
 
     function drawTank() {
-      // The terminal draws no SVG: the rows alone say it all.
-      if (e.surface === 'terminal') return !list.length && <Text dimColor>No subagents running</Text>
+      if (e.surface === 'terminal') {
+        const { Client } = $.ui.resolve(e)
+        const { bodyRows } = e.props.scroll
+        const props: TankProps = {
+          columns: e.props.bodyColumns,
+          // Half of the pane where that is enough, as the rows matter more.
+          rows: Math.max(LEAST_ROWS, Math.min(TEXT_TANK_ROWS, Math.floor(bodyRows / 2))),
+          fish: rows
+            .filter(fish => !isGone(fish, now))
+            .map(({ mode, name, sign, lane, isChild, isSmall }) => {
+              const color = STATES[mode].color ?? FISH_COLORS[lane % FISH_COLORS.length] ?? ''
+              return { mode, name, sign, lane, isChild, isSmall, color }
+            }),
+        }
+        return (
+          <Box flexDirection="column">
+            {bodyRows >= LEAST_ROWS + LEAST_LIST_ROWS && (props.fish.length > 0 || e.props.placement !== 'inline') && (
+              // Its own key when empty, as an instance starts moving only once. Above the
+              // prompt an empty tank would only take room.
+              <Client key={props.fish.length ? 'tank' : 'empty'} module="./tank.tsx" props={props} />
+            )}
+            {!list.some(fish => !fish.end) && <Text dimColor>No subagents running</Text>}
+          </Box>
+        )
+      }
       const { Svg } = $.ui.resolve(e)
       const size = tankSize(e.props.bodyColumns)
       // One slot per lane in each group, empty or not: a surface tells layers

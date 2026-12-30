@@ -339,3 +339,106 @@ test('pressing a row opens its bubbles in full, on every surface', async ($, on)
     await ui.unmount()
   }
 })
+
+const BAND = {
+  plugin: 'aquarium',
+  component: 'AbovePrompt',
+  props: {
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking: true,
+    maxRows: 10,
+    bodyColumns: 75,
+    scroll: { offset: 0, bodyRows: 10 },
+    view: {},
+  },
+} as const
+
+test('a terminal names the stuck above the prompt while the pane is not on screen', async ($, on) => {
+  const running = { ...AGENT, taskStatus: 'running', startTime: 1 }
+  engine(on, [running, ...['b', 'c', 'd', 'e'].map(id => ({ ...running, id, description: `Agent ${id}` }))])
+  let isShown = false
+  on('ui.panes', () => ({ value: [{ id: 'aquarium', title: '', isShown, isFocused: false, isPlaced: isShown }] }))
+  const lines = async (surface: 'terminal' | 'desktop' = 'terminal') => {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    const texts = (await ui.findAll({ type: 'Text' })).map(one => one.text)
+    await ui.unmount()
+    return texts.filter(text => /  |more/.test(text))
+  }
+  await begin($)
+  expect(await lines()).toEqual([])
+
+  await $.classic.PermissionRequest({ ...base, tool_input: push } as never)
+  expect(await lines()).toEqual(['● Waiting on you  Build login form  wants to run `git push`'])
+  expect(await lines('desktop')).toEqual([])
+
+  for (const agent_id of ['b', 'c', 'd', 'e']) {
+    await $.classic.PermissionRequest({ ...base, agent_id, tool_input: push } as never)
+  }
+  const all = await lines()
+  expect(all.length).toBe(4)
+  expect(all.at(-1)).toBe('+2 more: /aquarium')
+
+  isShown = true
+  expect(await lines()).toEqual([])
+})
+
+test('the terminal tank swims, holds still on request, and gives way to the rows', async ($, on) => {
+  const running = { ...AGENT, taskStatus: 'running', startTime: 1 }
+  engine(on, [running, { ...running, id: 'b', description: 'Update docs' }])
+  await begin($)
+  await $.classic.PermissionRequest({ ...base, tool_input: push } as never)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const lefts = async (body: RegExp) =>
+    (await ui.findAll({ type: 'Box', in: 'tank' }))
+      .filter(one => body.test(one.text) && 'left' in one.props)
+      .map(one => one.props.left)
+  expect((await ui.findAll({ type: 'Text', text: /^><\(\(\(o>$/, in: 'tank' })).length).toBe(1)
+  expect((await ui.findAll({ type: 'Text', text: /^wants to run `git push`$/, in: 'tank' })).length).toBe(1)
+
+  const swims = /^<'\)\)\)><$/
+  const [before] = await lefts(swims)
+  await ui.advance(1000)
+  const [after] = await lefts(swims)
+  expect(after).toBe(Number(before) - 5)
+  await ui.setMotionReduced(true)
+  await ui.advance(1000)
+  expect(await lefts(swims)).toEqual([after])
+  await ui.unmount()
+
+  const low = (bodyRows: number) =>
+    $.ui.mount({ ...PANE, props: { ...PANE.props, scroll: { offset: 0, bodyRows } }, surface: 'terminal' })
+  const compact = await low(11)
+  expect((await compact.find({ type: 'Box', in: 'tank' }))?.props.height).toBe(8)
+  await compact.unmount()
+  const rowsOnly = await low(10)
+  expect(await rowsOnly.find({ type: 'Client' })).toBe(undefined)
+  expect((await rowsOnly.findAll({ type: 'Button' })).length).toBe(2)
+  await rowsOnly.unmount()
+})
+
+test('an empty terminal tank is drawn beside the chat, not above the prompt', async ($, on) => {
+  engine(on)
+  await begin($)
+  for (const placement of ['dock', 'inline'] as const) {
+    const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, placement }, surface: 'terminal' })
+    expect(!!(await ui.find({ type: 'Client' }))).toBe(placement === 'dock')
+    expect(await ui.find({ type: 'Text', text: 'No subagents running' })).toBeDefined()
+    await ui.unmount()
+  }
+})
+
+test('no two fish of a terminal tank swim in the same place', async ($, on) => {
+  const running = { ...AGENT, taskStatus: 'running', startTime: 1 }
+  engine(
+    on,
+    Array.from({ length: 16 }, (_, i) => ({ ...running, id: `f${i}` })),
+  )
+  await begin($)
+  const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 71 }, surface: 'terminal' })
+  const fish = (await ui.findAll({ type: 'Box', in: 'tank' })).filter(one => /^(><>|<><)$/.test(one.text))
+  expect(fish.length).toBe(16)
+  expect(new Set(fish.map(({ props }) => `${props.left} ${props.top}`)).size).toBe(16)
+  await ui.unmount()
+})
